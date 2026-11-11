@@ -22,4 +22,10 @@ class ApiClient {
     });
     return response.data as Map<String, dynamic>;
   }
+
+  Future<List<dynamic>> getDistrictsSummary() async {
+    final response = await _dio.get('/districts/summary',
+      queryParameters: {'dekad_date': '2015-11-01'});
+    return response.data as List<dynamic>;
+  }
 }

@@ -121,3 +121,39 @@ def classify(req: ClassifyRequest):
         raise HTTPException(400, str(e))
     except Exception as e:
         raise HTTPException(500, str(e))
+
+
+
+@app.get("/districts/summary")
+def get_districts_summary(year: int = 2015, dekad_date: str = "2015-11-01"):
+    """Returns the current risk tier and probability for all 10 rural districts."""
+    districts = [
+        "CENTRAL", "CHOBE", "GHANZI", "KGALAGADI", "KGATLENG",
+        "KWENENG", "NORTH EAST", "NORTH WEST", "SOUTH EAST", "SOUTHERN"
+    ]
+    
+    results = []
+    builder = model_state["builder"]
+    predictor = model_state["predictor"]
+    risk = model_state["risk"]
+    dekad = pd.to_datetime(dekad_date).date()
+    
+    for d in districts:
+        try:
+            feats = builder.build(d, dekad)
+            pred = predictor.predict_proba(feats)
+            result = risk.classify(
+                probability=pred["probability"],
+                lag_ratio=feats["lagged_3mo_ratio"],
+                threshold=DEFAULT_THRESHOLD
+            )
+            results.append({
+                "district_id": d.lower().replace(" ", "_"),
+                "district_name": d.title(),
+                "tier": result.tier,
+                "probability": round(pred["probability"], 4)
+            })
+        except Exception as e:
+            print(f"Error for {d}: {e}")
+            
+    return results
