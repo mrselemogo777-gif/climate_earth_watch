@@ -1,0 +1,21 @@
+# Secrets & Signing
+android/key.properties
+*.jks
+*.keystore
+.env
+.env.*
+
+# Flutter/Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.iml
