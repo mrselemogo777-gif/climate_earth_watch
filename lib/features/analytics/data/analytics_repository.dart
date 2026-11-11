@@ -1,38 +1,46 @@
 import '../../../core/models/district.dart';
 import '../../../core/models/prediction.dart';
+import '../../../core/network/api_client.dart';
 
 class AnalyticsRepository {
+  final ApiClient _client = ApiClient();
+
   Future<Prediction> getPrediction(String districtId, String districtName) async {
-    await Future.delayed(const Duration(milliseconds: 600));
+    final response = await _client.classify(
+      district: districtId.toUpperCase(),
+      year: 2024,
+      dekadDate: '2024-01-01',
+    );
 
-    final features = <FeatureValue>[
-      FeatureValue(name: 'r3h_lag1_ratio', group: 'Lagged 3-month ratio', value: 0.68, isPrimary: true),
-      FeatureValue(name: 'r3h_lag2_ratio', group: 'Lagged 3-month ratio', value: 0.72, isPrimary: true),
-      FeatureValue(name: 'lagged_3mo_ratio', group: 'Cumulative deficit', value: 0.68, isPrimary: true),
-      FeatureValue(name: 'enso_oni', group: 'Climate index', value: 1.2, isPrimary: false),
-      FeatureValue(name: 'r1h', group: 'Current dekad', value: 3.2, isPrimary: false),
-      FeatureValue(name: 'month', group: 'Current dekad', value: 1.0, isPrimary: false),
-    ];
-
-    final tier = switch (districtId) {
-      'kgalagadi' || 'ghanzi' => RiskTier.high,
-      'central' || 'kweneng' || 'southern' => RiskTier.elevated,
+    final tierStr = response['tier'] as String;
+    final tier = switch (tierStr) {
+      'HIGH' => RiskTier.high,
+      'ELEVATED' => RiskTier.elevated,
       _ => RiskTier.low,
     };
+
+    final featuresList = (response['features'] as List)
+        .map((f) => FeatureValue(
+              name: f['name'] as String,
+              group: f['group'] as String,
+              value: (f['value'] as num).toDouble(),
+              isPrimary: f['is_primary'] as bool,
+            ))
+        .toList();
 
     return Prediction(
       districtId: districtId,
       districtName: districtName,
-      year: 2026,
+      year: response['year'] as int,
       dekad: 1,
       tier: tier,
-      probability: tier == RiskTier.high ? 0.87 : (tier == RiskTier.elevated ? 0.72 : 0.31),
-      thresholdUsed: 0.65,
+      probability: (response['probability'] as num).toDouble(),
+      thresholdUsed: (response['threshold_used'] as num).toDouble(),
       operatingPoint: 'Balanced',
-      lagged3moRatio: 0.68,
+      lagged3moRatio: (response['lagged_3mo_ratio'] as num).toDouble(),
       confirmationLagMax: 0.72,
-      ensoOni: 1.2,
-      features: features,
+      ensoOni: featuresList.firstWhere((f) => f.name == 'enso_oni').value,
+      features: featuresList,
     );
   }
 }
