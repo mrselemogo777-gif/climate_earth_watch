@@ -32,7 +32,7 @@ class RiskBadge extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: _color.withOpacity(0.12),
+            color: _color.withValues(alpha: 0.12),
             border: Border.all(color: _color, width: 1.5),
             borderRadius: BorderRadius.circular(24),
           ),
@@ -43,7 +43,7 @@ class RiskBadge extends StatelessWidget {
               const SizedBox(width: 8),
               Text(_label, style: TextStyle(color: _color, fontWeight: FontWeight.w700, fontSize: 13)),
               const SizedBox(width: 8),
-              Text('· $operatingPoint (${threshold.toStringAsFixed(2)})', style: TextStyle(color: _color.withOpacity(0.8), fontSize: 12)),
+              Text('· $operatingPoint (${threshold.toStringAsFixed(2)})', style: TextStyle(color: _color.withValues(alpha: 0.8), fontSize: 12)),
               const SizedBox(width: 4),
               Icon(Icons.chevron_right, color: _color, size: 16),
             ],

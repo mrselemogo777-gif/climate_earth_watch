@@ -1,23 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/map/presentation/map_screen.dart';
+import '../../features/reports/presentation/reports_screen.dart';
 
-class MapScreen extends StatelessWidget {
-  const MapScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const Center(child: Text('Map Module'));
-}
-
-class AnalyticsScreen extends StatelessWidget {
-  const AnalyticsScreen({super.key});
+class AnalyticsScreenPlaceholder extends StatelessWidget {
+  const AnalyticsScreenPlaceholder({super.key});
   @override
   Widget build(BuildContext context) => const Center(child: Text('Analytics Module'));
-}
-
-class ReportsScreen extends StatelessWidget {
-  const ReportsScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const Center(child: Text('Reports Module'));
 }
 
 class ProfileScreen extends StatelessWidget {
@@ -30,25 +20,13 @@ final GoRouter appRouter = GoRouter(
   initialLocation: '/',
   routes: [
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) {
-        return AppShell(navigationShell: navigationShell);
-      },
+      builder: (context, state, navigationShell) => AppShell(navigationShell: navigationShell),
       branches: [
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/', builder: (context, state) => const DashboardScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/map', builder: (context, state) => const MapScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/analytics', builder: (context, state) => const AnalyticsScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/reports', builder: (context, state) => const ReportsScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
-        ]),
+        StatefulShellBranch(routes: [GoRoute(path: '/', builder: (c, s) => const DashboardScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/map', builder: (c, s) => const MapScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/analytics', builder: (c, s) => const AnalyticsScreenPlaceholder())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/reports', builder: (c, s) => const ReportsScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (c, s) => const ProfileScreen())]),
       ],
     ),
   ],
@@ -64,7 +42,7 @@ class AppShell extends StatelessWidget {
       body: navigationShell,
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) => navigationShell.goBranch(index),
+        onDestinationSelected: (i) => navigationShell.goBranch(i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),

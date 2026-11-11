@@ -36,7 +36,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 class ClassifyRequest(BaseModel):
     district: str
     year: int
-    dekad_date: str = Field(..., description="YYYY-MM-DD format")
+    dekad_date: str = None
     threshold: float = DEFAULT_THRESHOLD
 
 class FeatureValue(BaseModel):
@@ -78,7 +78,10 @@ def health():
 @app.post("/classify", response_model=ClassifyResponse)
 def classify(req: ClassifyRequest):
     try:
-        dekad = pd.to_datetime(req.dekad_date).date()
+        if req.dekad_date is None:
+            dekad = model_state["builder"].rainfall["date"].max().date()
+        else:
+            dekad = pd.to_datetime(req.dekad_date).date()
         builder = model_state["builder"]
         predictor = model_state["predictor"]
         risk = model_state["risk"]
@@ -124,8 +127,32 @@ def classify(req: ClassifyRequest):
 
 
 
+
+@app.get("/available-dates")
+def get_available_dates():
+    """Returns the date range available for scrubbing."""
+    builder = model_state["builder"]
+    df = builder.rainfall
+    return {
+        "min_date": df["date"].min().strftime("%Y-%m-%d"),
+        "max_date": df["date"].max().strftime("%Y-%m-%d"),
+    }
+
+
+
+@app.get("/available-dates")
+def get_available_dates():
+    """Returns the date range available for scrubbing."""
+    builder = model_state["builder"]
+    df = builder.rainfall
+    return {
+        "min_date": df["date"].min().strftime("%Y-%m-%d"),
+        "max_date": df["date"].max().strftime("%Y-%m-%d"),
+    }
+
+
 @app.get("/districts/summary")
-def get_districts_summary(year: int = 2015, dekad_date: str = "2015-11-01"):
+def get_districts_summary(year: int = None, dekad_date: str = None):
     """Returns the current risk tier and probability for all 10 rural districts."""
     districts = [
         "CENTRAL", "CHOBE", "GHANZI", "KGALAGADI", "KGATLENG",
@@ -136,7 +163,13 @@ def get_districts_summary(year: int = 2015, dekad_date: str = "2015-11-01"):
     builder = model_state["builder"]
     predictor = model_state["predictor"]
     risk = model_state["risk"]
-    dekad = pd.to_datetime(dekad_date).date()
+    
+    # Auto-detect latest dekad if not provided
+    if dekad_date is None:
+        latest_date = builder.rainfall["date"].max()
+        dekad = latest_date.date()
+    else:
+        dekad = pd.to_datetime(dekad_date).date()
     
     for d in districts:
         try:
@@ -151,9 +184,86 @@ def get_districts_summary(year: int = 2015, dekad_date: str = "2015-11-01"):
                 "district_id": d.lower().replace(" ", "_"),
                 "district_name": d.title(),
                 "tier": result.tier,
-                "probability": round(pred["probability"], 4)
+                "probability": round(pred["probability"], 4),
+                "dekad_date": str(dekad),
             })
         except Exception as e:
             print(f"Error for {d}: {e}")
             
     return results
+
+
+@app.get("/historical-ranking")
+def get_historical_ranking(top_n: int = 15):
+    """
+    Run the model across every dekad from 1981 to the latest date,
+    aggregate drought probability by year, and return the top-N worst years.
+    This is computed by the model, not hardcoded.
+    """
+    builder = model_state["builder"]
+    predictor = model_state["predictor"]
+    risk = model_state["risk"]
+
+    # Get all unique dates in the dataset
+    df = builder.rainfall
+    all_dates = sorted(df["date"].unique())
+    districts = [
+        "CENTRAL", "CHOBE", "GHANZI", "KGALAGADI", "KGATLENG",
+        "KWENENG", "NORTH EAST", "NORTH WEST", "SOUTH EAST", "SOUTHERN"
+    ]
+
+    # Group by year: for each year, for each district, find the dekad
+    # with the highest drought probability (that's the peak stress dekad)
+    year_peaks = {}  # year -> list of (district, dekad_date, probability, tier)
+
+    for date in all_dates:
+        dekad = pd.Timestamp(date).date()
+        year = dekad.year
+        if year not in year_peaks:
+            year_peaks[year] = []
+
+        for d in districts:
+            try:
+                feats = builder.build(d, dekad)
+                pred = predictor.predict_proba(feats)
+                result = risk.classify(
+                    probability=pred["probability"],
+                    lag_ratio=feats["lagged_3mo_ratio"],
+                    threshold=DEFAULT_THRESHOLD,
+                )
+                year_peaks[year].append({
+                    "district": d,
+                    "dekad_date": str(dekad),
+                    "probability": round(pred["probability"], 4),
+                    "tier": result.tier,
+                })
+            except Exception:
+                continue
+
+    # For each year, count HIGH-tier dekads and compute average probability
+    year_summary = []
+    for year, records in year_peaks.items():
+        high_count = sum(1 for r in records if r["tier"] == "HIGH")
+        elevated_count = sum(1 for r in records if r["tier"] == "ELEVATED")
+        avg_prob = sum(r["probability"] for r in records) / len(records)
+        max_prob = max(r["probability"] for r in records)
+        peak = max(records, key=lambda r: r["probability"])
+
+        year_summary.append({
+            "year": year,
+            "high_dekads": high_count,
+            "elevated_dekads": elevated_count,
+            "avg_probability": round(avg_prob, 4),
+            "max_probability": round(max_prob, 4),
+            "peak_district": peak["district"],
+            "peak_dekad_date": peak["dekad_date"],
+            "peak_tier": peak["tier"],
+        })
+
+    # Rank by high_dekads (worst first), then by avg_probability
+    year_summary.sort(key=lambda y: (-y["high_dekads"], -y["avg_probability"]))
+
+    return {
+        "total_years": len(year_summary),
+        "ranking": year_summary[:top_n],
+    }

@@ -10,22 +10,25 @@ class ApiClient {
 
   Future<Map<String, dynamic>> classify({
     required String district,
-    required int year,
-    required String dekadDate,
+    String? dekadDate,
     double threshold = 0.65,
   }) async {
     final response = await _dio.post('/classify', data: {
       'district': district,
-      'year': year,
       'dekad_date': dekadDate,
       'threshold': threshold,
     });
     return response.data as Map<String, dynamic>;
   }
 
-  Future<List<dynamic>> getDistrictsSummary() async {
+  Future<List<dynamic>> getDistrictsSummary({String? dekadDate}) async {
     final response = await _dio.get('/districts/summary',
-      queryParameters: {'dekad_date': '2015-11-01'});
+      queryParameters: dekadDate != null ? {'dekad_date': dekadDate} : null);
     return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getAvailableDates() async {
+    final response = await _dio.get('/available-dates');
+    return response.data as Map<String, dynamic>;
   }
 }

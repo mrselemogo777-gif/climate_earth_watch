@@ -46,17 +46,17 @@ class _LoadedView extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${prediction.year} · Dekad ${prediction.dekad}', style: theme.textTheme.bodyMedium?.copyWith(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.6))),
+              Text('${prediction.year} · Dekad ${prediction.dekad}', style: theme.textTheme.bodyMedium?.copyWith(color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: theme.colorScheme.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: theme.colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
                 child: Text('ONI ${prediction.ensoOni >= 0 ? "+" : ""}${prediction.ensoOni.toStringAsFixed(1)}', style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Text('${(prediction.probability * 100).toStringAsFixed(0)}%', style: theme.textTheme.displayLarge?.copyWith(fontSize: 64, height: 1)),
-          Text('Drought probability', style: theme.textTheme.bodyLarge?.copyWith(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.6))),
+          Text('Drought probability', style: theme.textTheme.bodyLarge?.copyWith(color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6))),
           const SizedBox(height: AppSpacing.lg),
           Align(
             alignment: Alignment.centerLeft,
@@ -74,12 +74,12 @@ class _LoadedView extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Container(
             padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: theme.dividerColor.withOpacity(0.15))),
+            decoration: BoxDecoration(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: theme.dividerColor.withValues(alpha: 0.15))),
             child: Row(
               children: [
-                Icon(Icons.info_outline, size: 16, color: theme.textTheme.bodyMedium?.color?.withOpacity(0.6)),
+                Icon(Icons.info_outline, size: 16, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6)),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Decision-support only. Human review required before action.', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11, color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7)))),
+                Expanded(child: Text('Decision-support only. Human review required before action.', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7)))),
               ],
             ),
           ),

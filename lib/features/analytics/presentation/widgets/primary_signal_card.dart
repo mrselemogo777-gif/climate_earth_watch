@@ -16,12 +16,12 @@ class PrimarySignalCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('PRIMARY SIGNAL', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.textTheme.bodyMedium?.color?.withOpacity(0.6))),
+          Text('PRIMARY SIGNAL', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6))),
           const SizedBox(height: AppSpacing.sm),
           Text(prediction.primarySignalSentence, style: theme.textTheme.titleLarge?.copyWith(height: 1.35)),
           const SizedBox(height: AppSpacing.sm),

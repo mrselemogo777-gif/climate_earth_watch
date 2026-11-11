@@ -6,11 +6,9 @@ class AnalyticsRepository {
   final ApiClient _client = ApiClient();
 
   Future<Prediction> getPrediction(String districtId, String districtName) async {
-    // Match the dashboard: 2015-11-01 is a real drought dekad
+    // Backend auto-detects latest dekad
     final response = await _client.classify(
       district: districtName.toUpperCase(),
-      year: 2015,
-      dekadDate: '2015-11-01',
     );
 
     final tierStr = response['tier'] as String;
@@ -33,7 +31,7 @@ class AnalyticsRepository {
       districtId: districtId,
       districtName: districtName,
       year: response['year'] as int,
-      dekad: 1,
+      dekad: response['dekad'] as int,
       tier: tier,
       probability: (response['probability'] as num).toDouble(),
       thresholdUsed: (response['threshold_used'] as num).toDouble(),
