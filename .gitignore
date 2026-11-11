@@ -19,3 +19,9 @@ build/
 .idea/
 .vscode/
 *.iml
+
+# Python venv
+venv/
+backend/venv/
+*.pyc
+__pycache__/
