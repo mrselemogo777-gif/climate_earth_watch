@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
-class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const Center(child: Text('Dashboard Module'));
-}
+import '../../features/dashboard/presentation/dashboard_screen.dart';
 
 class MapScreen extends StatelessWidget {
   const MapScreen({super.key});
