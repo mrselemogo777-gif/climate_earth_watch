@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/design/theme/app_theme.dart';
+import 'core/router/app_router.dart';
 
 void main() {
   runApp(const EarthWatchApp());
@@ -10,21 +11,13 @@ class EarthWatchApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Earth Watch',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
-      home: const Scaffold(
-        body: Center(
-          child: Text(
-            'Earth Watch\nDesign System Loaded',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ),
+      routerConfig: appRouter,
     );
   }
 }
