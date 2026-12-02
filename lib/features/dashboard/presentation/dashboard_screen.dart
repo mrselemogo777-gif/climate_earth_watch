@@ -31,7 +31,7 @@ class DashboardScreen extends StatelessWidget {
                   final d = state.districts[i];
                   return DistrictCard(
                     district: d,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AnalyticsScreen(districtId: d.id, districtName: d.name))),
+                    onTap: () {},
                   );
                 },
               );

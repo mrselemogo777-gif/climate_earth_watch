@@ -1,90 +1,204 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:fl_chart/fl_chart.dart';
+import '../../../core/design/tokens/colors.dart';
 import '../../../core/design/tokens/spacing.dart';
-import '../../../core/models/prediction.dart';
-import '../data/analytics_repository.dart';
-import 'bloc/analytics_bloc.dart';
-import 'widgets/primary_signal_card.dart';
-import 'widgets/risk_badge.dart';
 
 class AnalyticsScreen extends StatelessWidget {
-  final String districtId;
-  final String districtName;
-  const AnalyticsScreen({super.key, required this.districtId, required this.districtName});
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => AnalyticsBloc(repository: AnalyticsRepository())..add(LoadPrediction(districtId, districtName)),
-      child: Scaffold(
-        appBar: AppBar(title: Text(districtName)),
-        body: BlocBuilder<AnalyticsBloc, AnalyticsState>(
-          builder: (context, state) {
-            if (state is AnalyticsLoading || state is AnalyticsInitial) return const Center(child: CircularProgressIndicator());
-            if (state is AnalyticsError) return Center(child: Text('Error: ${state.message}'));
-            if (state is AnalyticsLoaded) return _LoadedView(prediction: state.prediction);
-            return const SizedBox.shrink();
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _LoadedView extends StatelessWidget {
-  final Prediction prediction;
-  const _LoadedView({required this.prediction});
+  const AnalyticsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dataset & Model')),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.md),
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // --- WORST YEARS CHART ---
+          _sectionTitle(context, 'Top 10 Worst Drought Years', 'Ranked by severe/extreme dekad count'),
+          const SizedBox(height: AppSpacing.md),
+          _worstYearsChart(context),
+          const SizedBox(height: AppSpacing.lg),
+
+          // --- VULNERABILITY CHART ---
+          _sectionTitle(context, 'Most Exposed Districts', 'Historical drought frequency (1983–2026)'),
+          const SizedBox(height: AppSpacing.md),
+          _vulnerabilityChart(context),
+          const SizedBox(height: AppSpacing.lg),
+
+          // --- EL NIÑO / ENSO SECTION ---
+          _sectionTitle(context, 'The El Niño Effect (ENSO)', 'How the Pacific Ocean drives Botswana droughts'),
+          const SizedBox(height: AppSpacing.md),
+          _ensoSection(context, theme),
+
+          const SizedBox(height: AppSpacing.xl),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String title, String subtitle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+        Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600)),
+      ],
+    );
+  }
+
+  Widget _worstYearsChart(BuildContext context) {
+    final data = [
+      ('2023', 121.0), ('1992', 108.0), ('1994', 99.0),
+      ('2019', 82.0), ('1987', 79.0), ('2013', 76.0),
+      ('2024', 72.0), ('1982', 69.0), ('2015', 69.0), ('2018', 67.0),
+    ];
+    return SizedBox(
+      height: 220,
+      child: BarChart(
+        BarChartData(
+          alignment: BarChartAlignment.spaceAround,
+          maxY: 130,
+          barGroups: data.asMap().entries.map((e) {
+            return BarChartGroupData(x: e.key, barRods: [
+              BarChartRodData(
+                toY: e.value.$2,
+                color: AppColors.riskHigh,
+                width: 16,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ]);
+          }).toList(),
+          titlesData: FlTitlesData(
+            leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                getTitlesWidget: (v, meta) {
+                  final i = v.toInt();
+                  if (i < 0 || i >= data.length) return const SizedBox();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(data[i].$1, style: const TextStyle(fontSize: 10)),
+                  );
+                },
+              ),
+            ),
+          ),
+          gridData: const FlGridData(show: false),
+          borderData: FlBorderData(show: false),
+        ),
+      ),
+    );
+  }
+
+  Widget _vulnerabilityChart(BuildContext context) {
+    final data = [
+      ('North West', 13.5), ('Ghanzi', 12.6), ('North East', 11.7),
+      ('South East', 11.3), ('Chobe', 10.7), ('Central', 10.1),
+      ('Kweneng', 9.2), ('Southern', 8.7), ('Kgalagadi', 8.0), ('Kgatleng', 7.1),
+    ];
+    return Column(
+      children: data.map((d) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
             children: [
-              Text('${prediction.year} · Dekad ${prediction.dekad}', style: theme.textTheme.bodyMedium?.copyWith(color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6))),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: theme.colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                child: Text('ONI ${prediction.ensoOni >= 0 ? "+" : ""}${prediction.ensoOni.toStringAsFixed(1)}', style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
+              SizedBox(width: 90, child: Text(d.$1, style: const TextStyle(fontSize: 12))),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: d.$2 / 15,
+                    minHeight: 16,
+                    backgroundColor: Colors.grey.shade200,
+                    valueColor: AlwaysStoppedAnimation(
+                      d.$2 > 11 ? AppColors.riskHigh : d.$2 > 9 ? AppColors.riskElevated : AppColors.riskLow,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(width: 40, child: Text('${d.$2}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _ensoSection(BuildContext context, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Explanation
+        Text(
+          'Botswana\'s rainfall is strongly influenced by the El Niño-Southern Oscillation (ENSO). When the Pacific Ocean warms (El Niño), Botswana tends to experience below-average rainfall and higher drought risk.',
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        
+        // The numbers
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.dividerColor.withValues(alpha: 0.2)),
+          ),
+          child: Column(
+            children: [
+              _ensoRow(theme, 'Base Model (30 features)', '96.20% Accuracy', '81.20% F1'),
+              const Divider(height: 24),
+              _ensoRow(theme, 'ENSO-Enhanced (31 features)', '96.47% Accuracy', '82.35% F1', isHighlighted: true),
+              const SizedBox(height: 8),
+              Text(
+                'Adding the NOAA ONI index improved recall by +1.18%. The model catches more real droughts without a precision penalty.',
+                style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Text('${(prediction.probability * 100).toStringAsFixed(0)}%', style: theme.textTheme.displayLarge?.copyWith(fontSize: 64, height: 1)),
-          Text('Drought probability', style: theme.textTheme.bodyLarge?.copyWith(color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6))),
-          const SizedBox(height: AppSpacing.lg),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: RiskBadge(
-              tier: prediction.tier,
-              threshold: prediction.thresholdUsed,
-              operatingPoint: prediction.operatingPoint,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Feature breakdown coming in Stage 7')));
-              },
+        ),
+        
+        const SizedBox(height: AppSpacing.md),
+        
+        // The source
+        Row(
+          children: [
+            Icon(Icons.info_outline, size: 14, color: Colors.grey.shade600),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Source: NOAA Oceanic Niño Index (ONI), monthly data merged with CHIRPS rainfall dekads.',
+                style: theme.textTheme.labelSmall?.copyWith(color: Colors.grey.shade600),
+              ),
             ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _ensoRow(ThemeData theme, String title, String acc, String f1, {bool isHighlighted = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: isHighlighted ? FontWeight.bold : FontWeight.normal),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          PrimarySignalCard(prediction: prediction),
-          const SizedBox(height: AppSpacing.lg),
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: theme.dividerColor.withValues(alpha: 0.15))),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, size: 16, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6)),
-                const SizedBox(width: 8),
-                Expanded(child: Text('Decision-support only. Human review required before action.', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7)))),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(acc, style: TextStyle(fontWeight: isHighlighted ? FontWeight.bold : FontWeight.normal, color: isHighlighted ? theme.colorScheme.primary : null)),
+            Text(f1, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      ],
     );
   }
 }

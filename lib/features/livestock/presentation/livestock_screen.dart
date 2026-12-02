@@ -1,0 +1,268 @@
+import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import '../../../core/config/api_config.dart';
+import '../../../core/design/tokens/colors.dart';
+import '../../../core/design/tokens/spacing.dart';
+import '../../forecast/data/district_prediction.dart';
+
+class LivestockScreen extends StatefulWidget {
+  const LivestockScreen({super.key});
+
+  @override
+  State<LivestockScreen> createState() => _LivestockScreenState();
+}
+
+class _LivestockScreenState extends State<LivestockScreen> {
+  final Dio _dio = Dio(BaseOptions(
+    baseUrl: ApiConfig.baseUrl,
+    connectTimeout: const Duration(seconds: 15),
+  ));
+
+  List<DistrictPrediction> _predictions = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final response = await _dio.get('/forecast/latest');
+      final data = response.data as Map<String, dynamic>;
+      final list = (data['predictions'] as List)
+          .map((p) => DistrictPrediction.fromJson(p as Map<String, dynamic>))
+          .toList();
+      setState(() {
+        _predictions = list;
+        _loading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primaryDeep,
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: AppColors.accentCyan))
+          : _error != null
+              ? Center(child: Text('Error: $_error', style: const TextStyle(color: AppColors.riskHigh)))
+              : _buildContent(),
+    );
+  }
+
+  Widget _buildContent() {
+    final sorted = List<DistrictPrediction>.from(_predictions)
+      ..sort((a, b) {
+        final aViq = a.ndviViq ?? 100;
+        final bViq = b.ndviViq ?? 100;
+        return aViq.compareTo(bViq);
+      });
+
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        Container(
+          decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+          padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 8, height: 8,
+                    decoration: BoxDecoration(
+                      color: AppColors.riskLow,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: AppColors.riskLow.withValues(alpha: 0.6), blurRadius: 8)],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text('LIVESTOCK & RANGELAND',
+                      style: TextStyle(color: AppColors.riskLow, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 2.0)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text('Pasture & Rangeland',
+                  style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1.2)),
+              const SizedBox(height: 4),
+              Text('WFP NDVI pasture health, grazing condition, and borehole advisories',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+
+              // Hero image: cattle on the rangeland
+              Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                height: 180,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/images/cattle_grazing.jpeg'),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        AppColors.primaryDeep.withValues(alpha: 0.85),
+                      ],
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  alignment: Alignment.bottomLeft,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.riskLow.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'BOTSWANA CATTLE POST',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Rangeland health drives livestock decisions',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const Text('PASTURE HEALTH',
+                  style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+              const SizedBox(height: 4),
+              Text('Sorted by driest pasture first · NDVI anomaly vs. historical average',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
+              const SizedBox(height: AppSpacing.md),
+              ...sorted.map((p) => _buildPastureCard(p)),
+              const SizedBox(height: AppSpacing.xl),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPastureCard(DistrictPrediction p) {
+    final viq = p.ndviViq;
+    final vim = p.ndviVim;
+
+    final pastureColor = viq == null
+        ? AppColors.riskUnknown
+        : viq > 110
+            ? AppColors.riskLow
+            : viq >= 90
+                ? AppColors.riskElevated
+                : AppColors.riskHigh;
+
+    final pastureLabel = viq == null
+        ? 'NO DATA'
+        : viq > 110
+            ? 'GREENER'
+            : viq >= 90
+                ? 'NORMAL'
+                : 'DRY';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: pastureColor.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(p.district,
+                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: pastureColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(pastureLabel,
+                    style: TextStyle(color: pastureColor, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.grass, size: 14, color: AppColors.accentTeal),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  viq != null ? 'Pasture: ${viq.toStringAsFixed(0)}% of average' : 'No vegetation data',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12),
+                ),
+              ),
+              if (vim != null)
+                Text('NDVI ${vim.toStringAsFixed(2)}',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10, fontFeatures: const [FontFeature.tabularFigures()])),
+            ],
+          ),
+          if (viq != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (viq / 200).clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                valueColor: AlwaysStoppedAnimation(pastureColor),
+              ),
+            ),
+          ],
+          if (p.ndviDate != null) ...[
+            const SizedBox(height: 8),
+            Text('Vegetation observed: ${p.ndviDate}',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 9)),
+          ],
+        ],
+      ),
+    );
+  }
+}

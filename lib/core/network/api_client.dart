@@ -1,34 +1,29 @@
 import 'package:dio/dio.dart';
+import '../config/api_config.dart';
 
 class ApiClient {
-  static const String baseUrl = 'http://10.0.2.2:8000';
+  static String get baseUrl => ApiConfig.baseUrl;
   final Dio _dio = Dio(BaseOptions(
-    baseUrl: baseUrl,
-    connectTimeout: const Duration(seconds: 10),
-    receiveTimeout: const Duration(seconds: 20),
+    baseUrl: ApiConfig.baseUrl,
+    connectTimeout: const Duration(seconds: 15),
+    receiveTimeout: const Duration(seconds: 30),
   ));
 
   Future<Map<String, dynamic>> classify({
     required String district,
-    String? dekadDate,
-    double threshold = 0.65,
+    required String dekadDate,
   }) async {
-    final response = await _dio.post('/classify', data: {
+    final response = await _dio.post('/predict', data: {
       'district': district,
-      'dekad_date': dekadDate,
-      'threshold': threshold,
+      'year': int.parse(dekadDate.split('-').first),
+      'dekad': dekadDate,
     });
     return response.data as Map<String, dynamic>;
   }
 
-  Future<List<dynamic>> getDistrictsSummary({String? dekadDate}) async {
-    final response = await _dio.get('/districts/summary',
-      queryParameters: dekadDate != null ? {'dekad_date': dekadDate} : null);
-    return response.data as List<dynamic>;
-  }
-
-  Future<Map<String, dynamic>> getAvailableDates() async {
-    final response = await _dio.get('/available-dates');
-    return response.data as Map<String, dynamic>;
+  Future<List<dynamic>> getLatestClassification() async {
+    final response = await _dio.get('/forecast/latest');
+    final data = response.data as Map<String, dynamic>;
+    return data['predictions'] as List<dynamic>;
   }
 }

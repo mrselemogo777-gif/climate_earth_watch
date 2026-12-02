@@ -1,32 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../features/dashboard/presentation/dashboard_screen.dart';
-import '../../features/map/presentation/map_screen.dart';
-import '../../features/reports/presentation/reports_screen.dart';
-
-class AnalyticsScreenPlaceholder extends StatelessWidget {
-  const AnalyticsScreenPlaceholder({super.key});
-  @override
-  Widget build(BuildContext context) => const Center(child: Text('Analytics Module'));
-}
-
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const Center(child: Text('Profile Module'));
-}
+import '../../presentation/splash_screen.dart';
+import '../../features/forecast/presentation/forecast_screen.dart';
+import '../../features/crops/presentation/crops_screen.dart';
+import '../../features/livestock/presentation/livestock_screen.dart';
+import '../../features/insights/presentation/insights_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: '/',
+  initialLocation: '/splash',
   routes: [
+    GoRoute(
+      path: '/splash',
+      builder: (c, s) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: '/profile',
+      builder: (c, s) => const ProfileScreen(),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => AppShell(navigationShell: navigationShell),
       branches: [
-        StatefulShellBranch(routes: [GoRoute(path: '/', builder: (c, s) => const DashboardScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/map', builder: (c, s) => const MapScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/analytics', builder: (c, s) => const AnalyticsScreenPlaceholder())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/reports', builder: (c, s) => const ReportsScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (c, s) => const ProfileScreen())]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/live-monitor', builder: (c, s) => const LiveMonitorScreen()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/crops', builder: (c, s) => const CropsScreen()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/livestock', builder: (c, s) => const LivestockScreen()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/insights', builder: (c, s) => const InsightsScreen()),
+        ]),
       ],
     ),
   ],
@@ -39,17 +45,42 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF0B192C),
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (i) => navigationShell.goBranch(i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-          NavigationDestination(icon: Icon(Icons.analytics_outlined), selectedIcon: Icon(Icons.analytics), label: 'Analytics'),
-          NavigationDestination(icon: Icon(Icons.picture_as_pdf_outlined), selectedIcon: Icon(Icons.picture_as_pdf), label: 'Reports'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-        ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF0B192C),
+          border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+        ),
+        child: NavigationBar(
+          backgroundColor: const Color(0xFF0B192C),
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: (i) => navigationShell.goBranch(i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.satellite_alt_outlined, color: Colors.white54),
+              selectedIcon: Icon(Icons.satellite_alt, color: Color(0xFF38BDF8)),
+              label: 'Live Monitor',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.agriculture_outlined, color: Colors.white54),
+              selectedIcon: Icon(Icons.agriculture, color: Color(0xFF38BDF8)),
+              label: 'Crops',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grass_outlined, color: Colors.white54),
+              selectedIcon: Icon(Icons.grass, color: Color(0xFF38BDF8)),
+              label: 'Livestock',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.insights_outlined, color: Colors.white54),
+              selectedIcon: Icon(Icons.insights, color: Color(0xFF38BDF8)),
+              label: 'Insights',
+            ),
+          ],
+        ),
       ),
     );
   }

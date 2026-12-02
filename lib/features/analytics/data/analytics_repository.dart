@@ -6,9 +6,9 @@ class AnalyticsRepository {
   final ApiClient _client = ApiClient();
 
   Future<Prediction> getPrediction(String districtId, String districtName) async {
-    // Backend auto-detects latest dekad
     final response = await _client.classify(
       district: districtName.toUpperCase(),
+      dekadDate: '2026-10-21',
     );
 
     final tierStr = response['tier'] as String;
@@ -18,28 +18,19 @@ class AnalyticsRepository {
       _ => RiskTier.low,
     };
 
-    final featuresList = (response['features'] as List)
-        .map((f) => FeatureValue(
-              name: f['name'] as String,
-              group: f['group'] as String,
-              value: (f['value'] as num).toDouble(),
-              isPrimary: f['is_primary'] as bool,
-            ))
-        .toList();
-
     return Prediction(
       districtId: districtId,
       districtName: districtName,
-      year: response['year'] as int,
-      dekad: response['dekad'] as int,
+      year: 2026,
+      dekad: 30,
       tier: tier,
       probability: (response['probability'] as num).toDouble(),
-      thresholdUsed: (response['threshold_used'] as num).toDouble(),
+      thresholdUsed: 0.65,
       operatingPoint: 'Balanced',
       lagged3moRatio: (response['lagged_3mo_ratio'] as num).toDouble(),
       confirmationLagMax: 0.72,
-      ensoOni: featuresList.firstWhere((f) => f.name == 'enso_oni').value,
-      features: featuresList,
+      ensoOni: 0.0,
+      features: const [],
     );
   }
 }
