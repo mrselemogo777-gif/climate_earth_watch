@@ -24,7 +24,8 @@ class LiveMonitorScreen extends StatefulWidget {
 class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
   final Dio _dio = Dio(BaseOptions(
     baseUrl: ApiConfig.baseUrl,
-    connectTimeout: const Duration(seconds: 15),
+    connectTimeout: const Duration(seconds: 20),
+    receiveTimeout: const Duration(seconds: 20),
   ));
 
   Map<String, dynamic>? _latest;
@@ -175,7 +176,34 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppColors.accentCyan))
           : _error != null
-              ? Center(child: Text('Error: $_error', style: const TextStyle(color: AppColors.riskHigh)))
+              ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.wifi_off, color: AppColors.riskHigh, size: 48),
+                    const SizedBox(height: 16),
+                    const Text('Connection interrupted', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    const Text('The emulator lost connection to the live satellite server.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 13)),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        setState(() { _loading = true; _error = null; });
+                        _fetch();
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry Connection'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accentCyan,
+                        foregroundColor: AppColors.primaryDeep,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
               : ListView(
                   padding: EdgeInsets.zero,
                   children: [

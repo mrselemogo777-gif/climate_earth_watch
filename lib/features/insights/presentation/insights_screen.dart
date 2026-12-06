@@ -3,6 +3,7 @@ import '../../../core/design/tokens/colors.dart';
 import '../../../core/design/tokens/spacing.dart';
 import '../../analytics/presentation/analytics_screen.dart';
 import '../../reports/presentation/reports_screen.dart';
+import 'feedback_screen.dart';
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
@@ -42,7 +43,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Text('Food Security · Analytics · Reports',
+                const Text('Food Security · Analytics · Reports · Feedback',
                     style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.2)),
               ],
             ),
@@ -57,6 +58,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 _buildPill(1, 'ANALYTICS'),
                 const SizedBox(width: 8),
                 _buildPill(2, 'REPORTS'),
+                const SizedBox(width: 8),
+                _buildPill(3, 'FEEDBACK'),
               ],
             ),
           ),
@@ -67,6 +70,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 _FoodSecurityView(),
                 AnalyticsScreen(),
                 ReportsScreen(),
+          FeedbackScreen(),
               ],
             ),
           ),

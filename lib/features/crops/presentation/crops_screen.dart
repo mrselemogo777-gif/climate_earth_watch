@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/design/tokens/colors.dart';
+import 'package:dio/dio.dart';
+import '../../../core/config/api_config.dart';
+import '../data/rainfall_forecast.dart';
 import '../../../core/design/tokens/spacing.dart';
 import '../../forecast/data/district_prediction.dart';
 
@@ -118,6 +121,19 @@ class _CropsScreenState extends State<CropsScreen> {
               const SizedBox(height: 4),
               Text('Planting readiness by district based on current soil moisture',
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
+              const SizedBox(height: 16),
+              Container(
+                height: 160,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/images/planting.jpeg'),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -161,6 +177,19 @@ class _CropsScreenState extends State<CropsScreen> {
               _cropGuide('Cowpeas', 'Nitrogen-fixing legume, 60–80 days, excellent in mixed cropping', 'Improves soil for next season'),
               _cropGuide('White Maize', 'Requires 500–800mm rainfall, 120–140 days', 'Only viable in FAVORABLE districts'),
               const SizedBox(height: AppSpacing.xl),
+              // Seeds Image
+              Container(
+                height: 180,
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 24),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/images/seeds.png'),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -277,8 +306,31 @@ class _CropsScreenState extends State<CropsScreen> {
           const SizedBox(height: 8),
           Text(
             recommended,
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, height: 1.4),
+style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, height: 1.4),
           ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _showForecast(context, p.district),
+              icon: const Icon(Icons.cloud, size: 16, color: AppColors.primaryDeep),
+              label: const Text(
+                "10-DAY FORECAST",
+                style: TextStyle(
+                  color: AppColors.primaryDeep,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accentCyan,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -315,3 +367,95 @@ class _CropsScreenState extends State<CropsScreen> {
     );
   }
 }
+
+  Future<void> _showForecast(BuildContext context, String district) async {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => FutureBuilder<RainfallForecast>(
+        future: _fetchForecast(district),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return Container(
+              height: 200,
+              decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+              child: const Center(child: CircularProgressIndicator(color: AppColors.accentCyan)),
+            );
+          }
+          if (snapshot.hasError || !snapshot.hasData) {
+            return Container(
+              padding: const EdgeInsets.all(24),
+              decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+              child: const Text('Failed to load forecast.', style: TextStyle(color: Colors.white)),
+            );
+          }
+          
+          final f = snapshot.data!;
+          final color = switch (f.status) {
+            'DRY' => AppColors.riskHigh,
+            'WET' => AppColors.riskLow,
+            _ => AppColors.riskElevated,
+          };
+
+          return Container(
+            padding: const EdgeInsets.all(24),
+            decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.cloud, color: AppColors.accentCyan, size: 24),
+                    const SizedBox(width: 12),
+                    Text('$district: 10-Day Forecast', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${f.forecastMm} mm', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900)),
+                        const Text('Expected Rainfall', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('${f.anomalyPct.toStringAsFixed(0)}%', style: TextStyle(color: color, fontSize: 32, fontWeight: FontWeight.w900)),
+                        const Text('of Historical Avg', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8), border: Border.all(color: color.withValues(alpha: 0.3))),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, color: color, size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('Status: ${f.status}. Historical baseline for this quarter: ${f.baselineMm} mm.', style: TextStyle(color: color, fontSize: 12))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<RainfallForecast> _fetchForecast(String district) async {
+    final dio = Dio(BaseOptions(baseUrl: ApiConfig.baseUrl, connectTimeout: const Duration(seconds: 10)));
+    final res = await dio.get('/forecast/rainfall/merged');
+    final data = res.data['data'] as List;
+    final match = data.firstWhere((e) => e['district'] == district.toUpperCase());
+    return RainfallForecast.fromJson(match);
+  }

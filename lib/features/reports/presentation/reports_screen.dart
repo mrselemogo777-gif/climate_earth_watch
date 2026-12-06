@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/design/tokens/spacing.dart';
+import '../../../core/design/tokens/colors.dart';
 import '../../analytics/data/analytics_repository.dart';
+import '../../../core/network/api_client.dart';
 import '../domain/report_template.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -13,6 +15,7 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   String _selectedDistrict = 'CENTRAL';
   bool _isGenerating = false;
+  String _liveDekad = 'Loading...';
 
   final districts = [
     'CENTRAL', 'CHOBE', 'GHANZI', 'KGALAGADI', 'KGATLENG',
@@ -43,24 +46,58 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Generate Reports')),
+      backgroundColor: AppColors.primaryDeep,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const Text('Generate Reports', style: TextStyle(color: Colors.white)),
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Field Report Generator', style: theme.textTheme.displayLarge),
+            Text('Field Report Generator', style: theme.textTheme.displayLarge?.copyWith(color: Colors.white)),
             const SizedBox(height: AppSpacing.sm),
-            Text('Generate a signed, print-friendly PDF for any district. Includes the primary signal, 31 features, and supervisor sign-off block.', style: theme.textTheme.bodyMedium),
+            Text('Generate a signed, print-friendly PDF for any district. Includes the primary signal, 31 features, and supervisor sign-off block.', style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70)),
             const SizedBox(height: AppSpacing.xl),
+
+            // Live Data Context Banner
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.accentCyan.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.accentCyan.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.sync, color: AppColors.accentCyan, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'This report will use live satellite data for Dekad: $_liveDekad',
+                      style: const TextStyle(color: AppColors.accentCyan, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
             // District picker
             DropdownButtonFormField<String>(
               initialValue: _selectedDistrict,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'District',
-                border: OutlineInputBorder(),
+                labelStyle: const TextStyle(color: Colors.white54),
+                filled: true,
+                fillColor: AppColors.surface,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
+              dropdownColor: AppColors.surface,
+              style: const TextStyle(color: Colors.white),
               items: districts.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
               onChanged: (v) => setState(() => _selectedDistrict = v!),
             ),
@@ -70,17 +107,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: theme.dividerColor.withValues(alpha: 0.2)),
+                border: Border.all(color: AppColors.accentCyan.withValues(alpha: 0.2)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Icon(Icons.description_outlined, color: theme.colorScheme.primary),
+                    const Icon(Icons.description_outlined, color: AppColors.accentCyan),
                     const SizedBox(width: 8),
-                    Text('What\'s in the report', style: theme.textTheme.titleMedium),
+                    const Text('What\'s in the report', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ]),
                   const SizedBox(height: AppSpacing.md),
                   _bullet(theme, 'Header with decision-support disclaimer'),
@@ -92,7 +129,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ],
               ),
             ),
-            const Spacer(),
+            
 
             // Generate button
             FilledButton.icon(
@@ -102,6 +139,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   : const Icon(Icons.picture_as_pdf),
               label: Text(_isGenerating ? 'Generating...' : 'Generate & Share PDF'),
               style: FilledButton.styleFrom(
+                backgroundColor: AppColors.accentCyan,
+                foregroundColor: AppColors.primaryDeep,
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
             ),
@@ -116,7 +155,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('•  '),
-      Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+      Expanded(child: Text(text, style: const TextStyle(color: Colors.white70))),
     ]),
   );
 }

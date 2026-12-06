@@ -7,6 +7,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   await Hive.openBox('profile');
+  await Hive.openBox('field_reports');
   runApp(const EarthWatchApp());
 }
 

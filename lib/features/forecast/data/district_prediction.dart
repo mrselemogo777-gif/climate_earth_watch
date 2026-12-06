@@ -15,6 +15,8 @@ class DistrictPrediction {
   final String? ndviDate;
   final double? rfh;          // 10-day rainfall (mm)
   final double? r1q;          // 1-month anomaly (%)
+  final double? soilMoisture;
+  final String? soilMoistureStatus;
 
   const DistrictPrediction({
     required this.district,
@@ -27,6 +29,8 @@ class DistrictPrediction {
     this.ndviDate,
     this.rfh,
     this.r1q,
+    this.soilMoisture,
+    this.soilMoistureStatus,
   });
 
   factory DistrictPrediction.fromJson(Map<String, dynamic> json) {
@@ -56,6 +60,8 @@ class DistrictPrediction {
       ndviDate: json['ndvi_date'] as String?,
       rfh: (json['rfh'] as num?)?.toDouble(),
       r1q: (json['r1q'] as num?)?.toDouble(),
+      soilMoisture: (json['soil_moisture'] as num?)?.toDouble(),
+      soilMoistureStatus: json['soil_moisture_status'] as String?,
     );
   }
 

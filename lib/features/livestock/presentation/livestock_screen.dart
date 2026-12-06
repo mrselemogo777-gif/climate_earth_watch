@@ -4,6 +4,7 @@ import '../../../core/config/api_config.dart';
 import '../../../core/design/tokens/colors.dart';
 import '../../../core/design/tokens/spacing.dart';
 import '../../forecast/data/district_prediction.dart';
+import '../../../services/advisory_engine.dart';
 
 class LivestockScreen extends StatefulWidget {
   const LivestockScreen({super.key});
@@ -165,6 +166,9 @@ class _LivestockScreenState extends State<LivestockScreen> {
                 ),
               ),
 
+              // ADVISORY BANNER
+              _buildAdvisoryBanner(sorted.first),
+              
               const Text('PASTURE HEALTH',
                   style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
               const SizedBox(height: 4),
@@ -261,6 +265,72 @@ class _LivestockScreenState extends State<LivestockScreen> {
             Text('Vegetation observed: ${p.ndviDate}',
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 9)),
           ],
+        ],
+      ),
+    );
+  }
+
+
+  Widget _buildAdvisoryBanner(DistrictPrediction worstDistrict) {
+    final advisory = generateLivestockAdvisory({
+      'tier': worstDistrict.tier.name.toUpperCase(),
+      'ndvi_viq': worstDistrict.ndviViq,
+      'soil_moisture_status': worstDistrict.soilMoistureStatus,
+    });
+
+    final color = switch (advisory.level) {
+      AdvisoryLevel.critical => AppColors.riskHigh,
+      AdvisoryLevel.warning => AppColors.riskHigh,
+      AdvisoryLevel.watch => AppColors.riskElevated,
+      AdvisoryLevel.normal => AppColors.riskLow,
+    };
+
+    final icon = switch (advisory.level) {
+      AdvisoryLevel.critical => Icons.warning_amber_rounded,
+      AdvisoryLevel.warning => Icons.warning_rounded,
+      AdvisoryLevel.watch => Icons.visibility,
+      AdvisoryLevel.normal => Icons.check_circle_outline,
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                advisory.title,
+                style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            advisory.message,
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          ...advisory.actions.map((action) => Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('• ', style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+                Expanded(
+                  child: Text(action, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12)),
+                ),
+              ],
+            ),
+          )),
         ],
       ),
     );

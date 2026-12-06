@@ -6,9 +6,13 @@ class AnalyticsRepository {
   final ApiClient _client = ApiClient();
 
   Future<Prediction> getPrediction(String districtId, String districtName) async {
+    // Fetch the latest forecast first to get the current live dekad
+    final latest = await _client.getLatestClassification();
+    final latestDekad = latest.isNotEmpty ? (latest.first['dekad'] as String) : '2026-10-21';
+
     final response = await _client.classify(
       district: districtName.toUpperCase(),
-      dekadDate: '2026-10-21',
+      dekadDate: latestDekad,
     );
 
     final tierStr = response['tier'] as String;
@@ -21,8 +25,8 @@ class AnalyticsRepository {
     return Prediction(
       districtId: districtId,
       districtName: districtName,
-      year: 2026,
-      dekad: 30,
+      year: int.parse(latestDekad.split("-")[0]),
+      dekad: int.parse(latestDekad.split("-")[1]),
       tier: tier,
       probability: (response['probability'] as num).toDouble(),
       thresholdUsed: 0.65,
