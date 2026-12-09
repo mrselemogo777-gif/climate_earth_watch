@@ -16,6 +16,9 @@ class FeedbackScreen extends StatefulWidget {
 class _FeedbackScreenState extends State<FeedbackScreen> {
   String _waterStatus = 'Available';
   String _grassStatus = 'Healthy';
+  bool _zeroTillage = false;
+  bool _mulching = false;
+  bool _kraalManure = false;
   final _notesController = TextEditingController();
 
   
@@ -59,6 +62,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     box.add({
       'water': _waterStatus,
       'grass': _grassStatus,
+      'zero_tillage': _zeroTillage,
+      'mulching': _mulching,
+      'kraal_manure': _kraalManure,
       'notes': _notesController.text,
       'timestamp': DateTime.now().toIso8601String(),
     });
@@ -115,6 +121,33 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
           const SizedBox(height: 24),
           
+          const SizedBox(height: 16),
+          const Text('Green Practices Applied', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),
+          CheckboxListTile(
+            title: const Text('Zero-Tillage Applied', style: TextStyle(color: Colors.white, fontSize: 12)),
+            value: _zeroTillage,
+            onChanged: (v) => setState(() => _zeroTillage = v!),
+            activeColor: AppColors.accentCyan,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
+          CheckboxListTile(
+            title: const Text('Mulching Applied', style: TextStyle(color: Colors.white, fontSize: 12)),
+            value: _mulching,
+            onChanged: (v) => setState(() => _mulching = v!),
+            activeColor: AppColors.accentCyan,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
+          CheckboxListTile(
+            title: const Text('Kraal Manure Used', style: TextStyle(color: Colors.white, fontSize: 12)),
+            value: _kraalManure,
+            onChanged: (v) => setState(() => _kraalManure = v!),
+            activeColor: AppColors.accentCyan,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
+          const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _submitReport,
             style: ElevatedButton.styleFrom(

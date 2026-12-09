@@ -170,6 +170,14 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
       setState(() {
         _result = response.data as Map<String, dynamic>;
         _classifiedPin = _districtCentroids[_selectedDistrict];
+        
+        // Save the context to Hive so the Crops tab can read it
+        if (_result != null && _result!['tier'] != null) {
+          final box = Hive.box('profile');
+          box.put('last_tier', _result!['tier']);
+          box.put('last_district', _selectedDistrict);
+          box.put('last_dekad', _selectedDekad);
+        }
       });
     } catch (e) {
       setState(() => _formError = e.toString());

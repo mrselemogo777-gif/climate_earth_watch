@@ -173,4 +173,22 @@ class ReportTemplate {
     if (p.probability >= 0.65) return PdfColors.orange900;
     return PdfColors.green900;
   }
+
+
+  String _calculateResilienceScore(Map<String, dynamic> prediction) {
+    // Logic: Higher drought risk = lower resilience score
+    final tier = (prediction['tier'] ?? 'LOW').toString().toUpperCase();
+    final ndvi = (prediction['ndvi_viq'] as num?)?.toDouble() ?? 100.0;
+    
+    int score = 85; // Base score
+    
+    if (tier == 'HIGH') score -= 40;
+    if (tier == 'ELEVATED') score -= 20;
+    
+    if (ndvi < 80) score -= 15;
+    if (ndvi < 50) score -= 20;
+    
+    return score.clamp(0, 100).toString();
+  }
+
 }

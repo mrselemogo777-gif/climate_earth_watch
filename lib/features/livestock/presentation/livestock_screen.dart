@@ -22,6 +22,7 @@ class _LivestockScreenState extends State<LivestockScreen> {
   List<DistrictPrediction> _predictions = [];
   bool _loading = true;
   String? _error;
+  double? _maxTemp;
 
   @override
   void initState() {
@@ -36,6 +37,18 @@ class _LivestockScreenState extends State<LivestockScreen> {
       final list = (data['predictions'] as List)
           .map((p) => DistrictPrediction.fromJson(p as Map<String, dynamic>))
           .toList();
+      // Fetch the merged forecast to check for heat stress
+      try {
+        final fRes = await _dio.get('/forecast/rainfall/merged');
+        final fData = fRes.data['data'] as List;
+        if (fData.isNotEmpty) {
+          final maxTemp = fData.map((e) => (e['max_temp_c'] as num?)?.toDouble() ?? 0.0).reduce((a, b) => a > b ? a : b);
+          setState(() => _maxTemp = maxTemp);
+        }
+      } catch (e) {
+        debugPrint('Heat stress fetch failed: $e');
+      }
+
       setState(() {
         _predictions = list;
         _loading = false;
@@ -165,6 +178,31 @@ class _LivestockScreenState extends State<LivestockScreen> {
                   ),
                 ),
               ),
+
+              // HEAT STRESS BANNER
+              if (_maxTemp != null && _maxTemp! >= 35.0) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.riskHigh.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.riskHigh),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.thermostat, color: AppColors.riskHigh, size: 24),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'HEAT STRESS ALERT: Temperatures expected to reach ${_maxTemp!.toStringAsFixed(0)}°C in the next 10 days. Ensure adequate water and shade for livestock.',
+                          style: const TextStyle(color: AppColors.riskHigh, fontSize: 12, fontWeight: FontWeight.bold, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
 
               // ADVISORY BANNER
               _buildAdvisoryBanner(sorted.first),

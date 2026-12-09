@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:dio/dio.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/design/tokens/colors.dart';
-import 'package:dio/dio.dart';
-import '../../../core/config/api_config.dart';
-import '../data/rainfall_forecast.dart';
 import '../../../core/design/tokens/spacing.dart';
+import '../data/rainfall_forecast.dart';
 import '../../forecast/data/district_prediction.dart';
 
 class CropsScreen extends StatefulWidget {
@@ -24,6 +23,7 @@ class _CropsScreenState extends State<CropsScreen> {
   List<DistrictPrediction> _predictions = [];
   bool _loading = true;
   String? _error;
+  bool _forceLive = false;
 
   @override
   void initState() {
@@ -72,7 +72,6 @@ class _CropsScreenState extends State<CropsScreen> {
   }
 
   Widget _buildContent() {
-    // Sort by most urgent planting readiness first
     final sorted = List<DistrictPrediction>.from(_predictions)
       ..sort((a, b) {
         final priority = {
@@ -88,12 +87,18 @@ class _CropsScreenState extends State<CropsScreen> {
     final delay = sorted.where((p) => p.plantingReadiness == PlantingReadiness.delay).length;
     final marginal = sorted.where((p) => p.plantingReadiness == PlantingReadiness.marginal).length;
     final favorable = sorted.where((p) => p.plantingReadiness == PlantingReadiness.favorable).length;
+    
+    // Determine the overall risk tier for the dynamic soil cards
+    // Read the tier from Hive (set by the Live Monitor), fallback to live data
+    final savedTier = _forceLive ? 'LOW' : Hive.box('profile').get('last_tier', defaultValue: 'LOW');
+    final worstTier = savedTier.toString().toUpperCase();
+    final savedDekad = _forceLive ? null : Hive.box('profile').get('last_dekad');
+    final savedDistrict = _forceLive ? null : Hive.box('profile').get('last_district');
 
     return ListView(
       padding: EdgeInsets.zero,
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        // Header
         Container(
           decoration: const BoxDecoration(gradient: AppColors.heroGradient),
           padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
@@ -137,13 +142,11 @@ class _CropsScreenState extends State<CropsScreen> {
             ],
           ),
         ),
-
         Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Summary cards
               Row(
                 children: [
                   Expanded(child: _summaryCard('DELAY', delay, AppColors.riskHigh, Icons.block)),
@@ -154,8 +157,6 @@ class _CropsScreenState extends State<CropsScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-
-              // Planting readiness list
               const Text('PLANTING READINESS',
                   style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
               const SizedBox(height: 4),
@@ -164,8 +165,6 @@ class _CropsScreenState extends State<CropsScreen> {
               const SizedBox(height: AppSpacing.md),
               ...sorted.map((p) => _buildCropCard(p)),
               const SizedBox(height: AppSpacing.lg),
-
-              // Crop-specific guidance
               const Text('CROP SELECTION GUIDE',
                   style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
               const SizedBox(height: 4),
@@ -177,7 +176,7 @@ class _CropsScreenState extends State<CropsScreen> {
               _cropGuide('Cowpeas', 'Nitrogen-fixing legume, 60–80 days, excellent in mixed cropping', 'Improves soil for next season'),
               _cropGuide('White Maize', 'Requires 500–800mm rainfall, 120–140 days', 'Only viable in FAVORABLE districts'),
               const SizedBox(height: AppSpacing.xl),
-              // Seeds Image
+              
               Container(
                 height: 180,
                 width: double.infinity,
@@ -191,8 +190,52 @@ class _CropsScreenState extends State<CropsScreen> {
                 ),
               ),
 
-              // Regenerative Soil & Water Guide
               const SizedBox(height: 24),
+              
+              // CONTEXT BANNER
+              GestureDetector(
+                onTap: () {
+                  if (savedDekad != null) {
+                    setState(() {
+                      _forceLive = true;
+                      Hive.box('profile').delete('last_tier');
+                      Hive.box('profile').delete('last_dekad');
+                      Hive.box('profile').delete('last_district');
+                    });
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Reverted to live 2026 data'), backgroundColor: AppColors.accentCyan),
+                    );
+                  }
+                },
+                child: Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: (worstTier == 'HIGH' ? AppColors.riskHigh : worstTier == 'ELEVATED' ? AppColors.riskElevated : AppColors.riskLow).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: (worstTier == 'HIGH' ? AppColors.riskHigh : worstTier == 'ELEVATED' ? AppColors.riskElevated : AppColors.riskLow).withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(savedDekad != null ? Icons.restart_alt : Icons.info_outline, size: 16, color: (worstTier == 'HIGH' ? AppColors.riskHigh : worstTier == 'ELEVATED' ? AppColors.riskElevated : AppColors.riskLow)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        savedDekad != null
+                            ? 'Historical: $savedDistrict on $savedDekad ($worstTier). Tap to reset to live.'
+                            : 'Advisory based on current live data ($worstTier)',
+                        style: TextStyle(
+                          color: (worstTier == 'HIGH' ? AppColors.riskHigh : worstTier == 'ELEVATED' ? AppColors.riskElevated : AppColors.riskLow),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ), // Close GestureDetector
+
               const Text('REGENERATIVE SOIL & WATER GUIDE',
                   style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
               const SizedBox(height: 4),
@@ -200,9 +243,9 @@ class _CropsScreenState extends State<CropsScreen> {
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
               const SizedBox(height: 12),
 
-              _soilCard('Zero-Tillage', 'Rip instead of plough. Disturbs less soil, traps moisture, and prevents erosion.', Icons.landscape),
-              _soilCard('Mulching', 'Cover soil with crop residue to stop water evaporation and build organic matter.', Icons.grass),
-              _soilCard('Kraal Manure', 'Replace chemical fertilizer with organic manure to cut emissions and build healthier soil.', Icons.compost),
+              _soilCard('Zero-Tillage', 'Rip instead of plough. Disturbs less soil, traps moisture, and prevents erosion.', Icons.landscape, worstTier),
+              _soilCard('Mulching', 'Cover soil with crop residue to stop water evaporation and build organic matter.', Icons.grass, worstTier),
+              _soilCard('Kraal Manure', 'Replace chemical fertilizer with organic manure to cut emissions and build healthier soil.', Icons.compost, worstTier),
             ],
           ),
         ),
@@ -319,7 +362,7 @@ class _CropsScreenState extends State<CropsScreen> {
           const SizedBox(height: 8),
           Text(
             recommended,
-style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, height: 1.4),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, height: 1.4),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -343,7 +386,6 @@ style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, heigh
               ),
             ),
           ),
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -379,7 +421,55 @@ style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, heigh
       ),
     );
   }
-}
+
+  Widget _soilCard(String title, String description, IconData icon, String riskTier) {
+    final isHigh = riskTier == 'HIGH';
+    final isElevated = riskTier == 'ELEVATED';
+    final isLow = riskTier == 'LOW';
+    
+    final cardColor = isHigh ? AppColors.riskHigh : isElevated ? AppColors.riskElevated : AppColors.riskLow;
+    final badgeText = isHigh ? 'CRITICAL ACTION' : isElevated ? 'PRIORITY' : 'RECOMMENDED';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cardColor.withValues(alpha: 0.5), width: 1.5),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: cardColor, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: cardColor, borderRadius: BorderRadius.circular(4)),
+                      child: Text(
+                        badgeText,
+                        style: TextStyle(color: isLow ? Colors.white : Colors.black, fontSize: 8, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(description, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _showForecast(BuildContext context, String district) async {
     showModalBottomSheet(
@@ -471,34 +561,5 @@ style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, heigh
     final data = res.data['data'] as List;
     final match = data.firstWhere((e) => e['district'] == district.toUpperCase());
     return RainfallForecast.fromJson(match);
-  
-
-  Widget _soilCard(String title, String description, IconData icon) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.accentTeal.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: AppColors.accentTeal, size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text(description, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11, height: 1.4)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
