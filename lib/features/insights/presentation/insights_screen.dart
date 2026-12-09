@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:dio/dio.dart';
+import '../../../core/config/api_config.dart';
 import '../../../core/design/tokens/colors.dart';
 import '../../../core/design/tokens/spacing.dart';
 import '../../analytics/presentation/analytics_screen.dart';
@@ -59,7 +62,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 const SizedBox(width: 8),
                 _buildPill(2, 'REPORTS'),
                 const SizedBox(width: 8),
-                _buildPill(3, 'FEEDBACK'),
+                if (Hive.box('profile').get('role') == 'officer') ...[
+                  _buildPill(3, 'FEEDBACK'),
+                ],
               ],
             ),
           ),
@@ -110,11 +115,52 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 }
 
-class _FoodSecurityView extends StatelessWidget {
+class _FoodSecurityView extends StatefulWidget {
   const _FoodSecurityView();
 
   @override
+  State<_FoodSecurityView> createState() => _FoodSecurityViewState();
+}
+
+class _FoodSecurityViewState extends State<_FoodSecurityView> {
+  bool _loading = true;
+  List<dynamic> _alerts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchAlerts();
+  }
+
+  Future<void> _fetchAlerts() async {
+    try {
+      final dio = Dio(BaseOptions(baseUrl: ApiConfig.baseUrl));
+      final res = await dio.get('/forecast/latest');
+      final preds = res.data['predictions'] as List;
+      
+      final alerts = preds.where((p) {
+        final tier = (p['tier'] ?? 'LOW').toString().toUpperCase();
+        final ndvi = (p['ndvi_viq'] as num?)?.toDouble() ?? 100.0;
+        return tier == 'HIGH' || tier == 'ELEVATED' || ndvi < 90.0;
+      }).toList();
+
+      setState(() {
+        _alerts = alerts;
+        _loading = false;
+      });
+    } catch (e) {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.accentCyan));
+    }
+
+    final hasAlerts = _alerts.isNotEmpty;
+
     return Container(
       color: AppColors.primaryDeep,
       child: Center(
@@ -123,16 +169,59 @@ class _FoodSecurityView extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.restaurant, size: 48, color: AppColors.riskLow.withValues(alpha: 0.6)),
-              const SizedBox(height: AppSpacing.md),
-              const Text('Food Security: All Clear',
-                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+              Container(
+                height: 200,
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 24),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: hasAlerts ? AppColors.riskHigh.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.1), 
+                    width: 1
+                  ),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/images/foodsecurity.jpeg'),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+              Text(
+                hasAlerts ? 'Food Security: ${_alerts.length} Alerts' : 'Food Security: All Clear',
+                style: TextStyle(
+                  color: hasAlerts ? AppColors.riskHigh : Colors.white, 
+                  fontSize: 16, 
+                  fontWeight: FontWeight.w700
+                )
+              ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'No districts currently flagged as PRIORITY. Priority alerts appear here when HIGH rainfall risk coincides with dry pasture.',
+                hasAlerts 
+                  ? 'Priority districts detected due to high drought risk or dry pasture conditions.'
+                  : 'No districts currently flagged as PRIORITY. Priority alerts appear here when HIGH rainfall risk coincides with dry pasture.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11, height: 1.5),
               ),
+              if (hasAlerts) ...[
+                const SizedBox(height: 24),
+                ..._alerts.map((a) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.riskHigh.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.riskHigh.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning, color: AppColors.riskHigh, size: 16),
+                      const SizedBox(width: 8),
+                      Text(a['district'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      const Spacer(),
+                      Text('NDVI: ${(a['ndvi_viq'] as num?)?.toStringAsFixed(0)}%', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                    ],
+                  ),
+                ))
+              ]
             ],
           ),
         ),

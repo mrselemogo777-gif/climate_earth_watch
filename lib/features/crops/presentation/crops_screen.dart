@@ -190,6 +190,19 @@ class _CropsScreenState extends State<CropsScreen> {
                   ),
                 ),
               ),
+
+              // Regenerative Soil & Water Guide
+              const SizedBox(height: 24),
+              const Text('REGENERATIVE SOIL & WATER GUIDE',
+                  style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+              const SizedBox(height: 4),
+              Text('Eco-friendly methods to trap moisture and restore soil',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
+              const SizedBox(height: 12),
+
+              _soilCard('Zero-Tillage', 'Rip instead of plough. Disturbs less soil, traps moisture, and prevents erosion.', Icons.landscape),
+              _soilCard('Mulching', 'Cover soil with crop residue to stop water evaporation and build organic matter.', Icons.grass),
+              _soilCard('Kraal Manure', 'Replace chemical fertilizer with organic manure to cut emissions and build healthier soil.', Icons.compost),
             ],
           ),
         ),
@@ -458,4 +471,34 @@ style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, heigh
     final data = res.data['data'] as List;
     final match = data.firstWhere((e) => e['district'] == district.toUpperCase());
     return RainfallForecast.fromJson(match);
+  
+
+  Widget _soilCard(String title, String description, IconData icon) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.accentTeal.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.accentTeal, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(description, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
+}

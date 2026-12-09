@@ -176,6 +176,44 @@ class _LivestockScreenState extends State<LivestockScreen> {
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
               const SizedBox(height: AppSpacing.md),
               ...sorted.map((p) => _buildPastureCard(p)),
+              
+              // Footer Image
+              const SizedBox(height: 24),
+              Container(
+                height: 180,
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 24),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/images/cattle_drink.jpeg'),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        AppColors.primaryDeep.withValues(alpha: 0.85),
+                      ],
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  alignment: Alignment.bottomLeft,
+                  child: const Text(
+                    'Protecting Botswana\'s livestock economy',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(height: AppSpacing.xl),
             ],
           ),

@@ -38,6 +38,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
   String? _selectedDistrict;
   int? _selectedYear;
   String? _selectedDekad;
+  String? _latestDekad;
   Map<String, dynamic>? _result;
   bool _formLoading = false;
   String? _formError;
@@ -136,10 +137,18 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
 
   List<String> _getDekads(int year) {
     final dekads = <String>[];
+    final today = DateTime.now();
+    final todayStr = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    
     for (int month = 1; month <= 12; month++) {
-      dekads.add('$year-${month.toString().padLeft(2, '0')}-01');
-      dekads.add('$year-${month.toString().padLeft(2, '0')}-11');
-      dekads.add('$year-${month.toString().padLeft(2, '0')}-21');
+      for (int day in [1, 11, 21]) {
+        final d = '$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
+        // Hard stop: never show a date in the future
+        if (d.compareTo(todayStr) > 0) {
+          return dekads;
+        }
+        dekads.add(d);
+      }
     }
     return dekads;
   }
@@ -191,7 +200,8 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
                     ElevatedButton.icon(
                       onPressed: () {
                         setState(() { _loading = true; _error = null; });
-                        _fetch();
+                        _fetchLatestDekad();
+    _fetch();
                       },
                       icon: const Icon(Icons.refresh),
                       label: const Text('Retry Connection'),
@@ -641,4 +651,26 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
       ),
     );
   }
+
+
+  Future<void> _fetchLatestDekad() async {
+    try {
+      final res = await _dio.get('/forecast/latest');
+      final list = res.data['predictions'] as List;
+      if (list.isNotEmpty) {
+        setState(() {
+          _latestDekad = list.first['dekad'] as String;
+          // Auto-select it
+          if (_selectedDekad == null) {
+            _selectedDekad = _latestDekad;
+            _selectedYear = int.tryParse(_latestDekad!.split('-').first);
+            _selectedDistrict ??= 'CENTRAL';
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('Could not fetch latest dekad: $e');
+    }
+  }
+
 }

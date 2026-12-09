@@ -30,8 +30,8 @@ class _SplashScreenState extends State<SplashScreen>
       CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
     );
 
-    Future.delayed(const Duration(milliseconds: 4000), () {
-      if (mounted) context.go('/live-monitor');
+    Future.delayed(const Duration(milliseconds: 8000), () {
+      if (mounted) context.go('/login');
     });
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../presentation/splash_screen.dart';
+import '../../features/auth/presentation/login_screen.dart';
 import '../../features/forecast/presentation/forecast_screen.dart';
 import '../../features/crops/presentation/crops_screen.dart';
 import '../../features/livestock/presentation/livestock_screen.dart';
@@ -13,6 +14,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/splash',
       builder: (c, s) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: '/login',
+      builder: (c, s) => const LoginScreen(),
     ),
     GoRoute(
       path: '/profile',
@@ -52,7 +57,26 @@ class AppShell extends StatelessWidget {
           color: const Color(0xFF0B192C),
           border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
         ),
-        child: NavigationBar(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Professional Footer Strip
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              color: const Color(0xFF07111F), // Slightly darker than background
+              child: const Text(
+                '© 2027 BOTSWANA CLIMATE EARTH WATCH · ALL RIGHTS RESERVED',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white38,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+            NavigationBar(
           backgroundColor: const Color(0xFF0B192C),
           surfaceTintColor: Colors.transparent,
           indicatorColor: const Color(0xFF38BDF8).withValues(alpha: 0.15),
@@ -80,8 +104,10 @@ class AppShell extends StatelessWidget {
               label: 'Insights',
             ),
           ],
-        ),
+          ),
+        ],
       ),
-    );
+    ),
+  );
   }
 }
