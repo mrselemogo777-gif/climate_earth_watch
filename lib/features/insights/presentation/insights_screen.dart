@@ -7,6 +7,7 @@ import '../../../core/design/tokens/spacing.dart';
 import '../../analytics/presentation/analytics_screen.dart';
 import '../../reports/presentation/reports_screen.dart';
 import 'feedback_screen.dart';
+import 'solar_calculator_screen.dart';
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
@@ -62,8 +63,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 const SizedBox(width: 8),
                 _buildPill(2, 'REPORTS'),
                 const SizedBox(width: 8),
+                _buildPill(3, 'ENERGY'),
+                const SizedBox(width: 8),
                 if (Hive.box('profile').get('role') == 'officer') ...[
-                  _buildPill(3, 'FEEDBACK'),
+                  _buildPill(4, 'FEEDBACK'),
                 ],
               ],
             ),
@@ -75,7 +78,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 _FoodSecurityView(),
                 AnalyticsScreen(),
                 ReportsScreen(),
-          FeedbackScreen(),
+                SolarCalculatorScreen(),
+                FeedbackScreen(),
               ],
             ),
           ),

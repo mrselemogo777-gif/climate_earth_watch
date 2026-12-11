@@ -22,7 +22,11 @@ class _LivestockScreenState extends State<LivestockScreen> {
   List<DistrictPrediction> _predictions = [];
   bool _loading = true;
   String? _error;
-  double? _maxTemp;
+  double? _maxThi;
+  int _fireCount = 0;
+  String _lastSyncTime = '';
+  double _fireCo2 = 0.0;
+  String _fireBreakdown = '';
 
   @override
   void initState() {
@@ -42,11 +46,31 @@ class _LivestockScreenState extends State<LivestockScreen> {
         final fRes = await _dio.get('/forecast/rainfall/merged');
         final fData = fRes.data['data'] as List;
         if (fData.isNotEmpty) {
-          final maxTemp = fData.map((e) => (e['max_temp_c'] as num?)?.toDouble() ?? 0.0).reduce((a, b) => a > b ? a : b);
-          setState(() => _maxTemp = maxTemp);
+          final maxThi = fData.map((e) => (e['max_thi'] as num?)?.toDouble() ?? 0.0).reduce((a, b) => a > b ? a : b);
+          setState(() => _maxThi = maxThi);
         }
       } catch (e) {
         debugPrint('Heat stress fetch failed: $e');
+      }
+
+      // Fetch active fires from NASA FIRMS
+      try {
+        final fireRes = await _dio.get('/fires');
+        final Map<String, dynamic> byDistrict = fireRes.data['fires_by_district'] ?? {};
+        final sortedDistricts = byDistrict.entries.toList()..sort((a, b) => (b.value as int).compareTo(a.value as int));
+        final breakdown = sortedDistricts.map((e) => '${e.key} (${e.value})').join(', ');
+        
+        final now = DateTime.now().toUtc();
+        final timeStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} UTC';
+
+        setState(() {
+          _fireCount = fireRes.data['count'] ?? 0;
+          _fireCo2 = (fireRes.data['estimated_co2_tonnes'] as num?)?.toDouble() ?? 0.0;
+          _fireBreakdown = breakdown;
+          _lastSyncTime = timeStr;
+        });
+      } catch (e) {
+        debugPrint('Fire fetch failed: $e');
       }
 
       setState(() {
@@ -108,6 +132,29 @@ class _LivestockScreenState extends State<LivestockScreen> {
               const SizedBox(height: 12),
               const Text('Pasture & Rangeland',
                   style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1.2)),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.riskLow.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppColors.riskLow.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6, height: 6,
+                      decoration: const BoxDecoration(color: AppColors.riskLow, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'LIVE · NASA & ECMWF · Last Sync: $_lastSyncTime',
+                      style: const TextStyle(color: AppColors.riskLow, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 4),
               Text('WFP NDVI pasture health, grazing condition, and borehole advisories',
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
@@ -179,8 +226,8 @@ class _LivestockScreenState extends State<LivestockScreen> {
                 ),
               ),
 
-              // HEAT STRESS BANNER
-              if (_maxTemp != null && _maxTemp! >= 35.0) ...[
+              // UNIFIED COMMAND CENTER
+              if ((_maxThi != null && _maxThi! >= 79.0) || _fireCount > 0) ...[
                 Container(
                   margin: const EdgeInsets.only(bottom: AppSpacing.lg),
                   padding: const EdgeInsets.all(16),
@@ -189,24 +236,57 @@ class _LivestockScreenState extends State<LivestockScreen> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.riskHigh),
                   ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.warning_amber_rounded, color: AppColors.riskHigh, size: 24),
+                          SizedBox(width: 8),
+                          Text("CRITICAL RANGELAND CONDITIONS", style: TextStyle(color: AppColors.riskHigh, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (_maxThi != null && _maxThi! >= 79.0) ...[
+                        Text("• SEVERE HEAT STRESS: THI ${_maxThi!.toStringAsFixed(1)} (Danger Zone)", style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        const Text("Provide shade and water for livestock. Advise public to stay hydrated.", style: TextStyle(color: Colors.white70, fontSize: 11)),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_fireCount > 0) ...[
+                        Text("• $_fireCount ACTIVE VELD FIRES DETECTED", style: const TextStyle(color: AppColors.riskHigh, fontSize: 12, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text("Estimated carbon release: $_fireCo2 tonnes CO₂ (IPCC Tier-1). Active in: $_fireBreakdown", style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset("assets/images/veldfire.jpeg", height: 100, width: double.infinity, fit: BoxFit.cover),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ] else ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.riskLow.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.riskLow.withValues(alpha: 0.5)),
+                  ),
                   child: Row(
                     children: [
-                      const Icon(Icons.thermostat, color: AppColors.riskHigh, size: 24),
+                      const Icon(Icons.check_circle_outline, color: AppColors.riskLow, size: 24),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          'HEAT STRESS ALERT: Temperatures expected to reach ${_maxTemp!.toStringAsFixed(0)}°C in the next 10 days. Ensure adequate water and shade for livestock.',
-                          style: const TextStyle(color: AppColors.riskHigh, fontSize: 12, fontWeight: FontWeight.bold, height: 1.4),
-                        ),
+                        child: Text("All Clear: No severe heat stress or active veld fires detected.", style: TextStyle(color: AppColors.riskLow, fontSize: 12, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
                 ),
               ],
 
-              // ADVISORY BANNER
-              _buildAdvisoryBanner(sorted.first),
-              
               const Text('PASTURE HEALTH',
                   style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
               const SizedBox(height: 4),
@@ -407,6 +487,32 @@ class _LivestockScreenState extends State<LivestockScreen> {
               ],
             ),
           )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmergencyAdvisory(String title, String message) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.riskHigh.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.riskHigh.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: AppColors.riskHigh, size: 20),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(color: AppColors.riskHigh, fontWeight: FontWeight.w800, fontSize: 14)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(message, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 13)),
         ],
       ),
     );

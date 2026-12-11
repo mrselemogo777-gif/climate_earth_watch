@@ -12,9 +12,9 @@ class ApiConfig {
     if (fromEnv.isNotEmpty) return fromEnv;
     if (kReleaseMode) {
       // Production default — update when deployed
-      return 'https://api.pulawatch.org';
+      return 'https://pula-watch.onrender.com';
     }
     // Debug default — Android emulator → host
-    return 'http://10.0.2.2:8000';
+    return 'https://pula-watch.onrender.com';
   }
 }
