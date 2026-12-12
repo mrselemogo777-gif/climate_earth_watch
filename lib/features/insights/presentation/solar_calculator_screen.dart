@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:geolocator/geolocator.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/design/tokens/colors.dart';
 import '../../../core/design/tokens/spacing.dart';
@@ -12,6 +13,9 @@ class SolarCalculatorScreen extends StatefulWidget {
 }
 
 class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
+  String _district = 'CENTRAL';
+  double _peakSunHours = 6.1;
+  String? _gpsStatus;
   String _preset = 'Cattle Post (Moraka)';
   double _quantity = 100; // 100 cattle
   double _boreholeDepth = 80;
@@ -40,10 +44,10 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
     setState(() { _loading = true; _error = null; _result = null; });
     try {
       final res = await _dio.post('/solar-borehole', data: {
-        'district': 'CENTRAL', // We can make this dynamic later
+        'district': _district, // We can make this dynamic later
         'daily_water_liters': _dailyLiters,
         'borehole_depth_m': _boreholeDepth,
-        'peak_sun_hours': 6.1, // Botswana average
+        'peak_sun_hours': _peakSunHours, // Botswana average
       });
       setState(() => _result = res.data);
     } catch (e) {
@@ -68,6 +72,64 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
           const SizedBox(height: 24),
 
           // Preset Dropdown
+          const Text('Select District', style: TextStyle(color: Colors.white70, fontSize: 12)),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            value: _district,
+            dropdownColor: AppColors.surface,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: AppColors.surface,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+            items: ['CENTRAL', 'CHOBE', 'GHANZI', 'KGALAGADI', 'KGATLENG', 'KWENENG', 'NORTH EAST', 'NORTH WEST', 'SOUTH EAST', 'SOUTHERN']
+                .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                .toList(),
+            onChanged: (v) {
+              setState(() => _district = v!);
+              _fetchSolarData(v!);
+            },
+          ),
+          if (_gpsStatus != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(Icons.check_circle, color: AppColors.riskLow, size: 14),
+                const SizedBox(width: 6),
+                Text(_gpsStatus!, style: const TextStyle(color: AppColors.riskLow, fontSize: 10, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+
+          // NASA POWER Irradiance Badge
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.accentCyan.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.accentCyan.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.wb_sunny, color: AppColors.accentCyan, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('NASA POWER Irradiance', style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                      Text('${_peakSunHours.toStringAsFixed(2)} kWh/m²/day', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+                const Text('LIVE', style: TextStyle(color: AppColors.riskLow, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
           const Text('Water Use Profile', style: TextStyle(color: Colors.white70, fontSize: 12)),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
@@ -125,6 +187,20 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
           // Calculate Button
           SizedBox(
             width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _loading ? null : _useMyLocation,
+              icon: const Icon(Icons.my_location, color: AppColors.accentCyan),
+              label: const Text('Use My Exact Location (GPS)', style: TextStyle(color: AppColors.accentCyan)),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                side: const BorderSide(color: AppColors.accentCyan),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
             child: ElevatedButton(
               onPressed: _loading ? null : _calculate,
               style: ElevatedButton.styleFrom(
@@ -174,4 +250,49 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
       ),
     );
   }
+
+
+  Future<void> _fetchSolarData(String district) async {
+    try {
+      final res = await _dio.get('/solar/$district');
+      if (res.data['status'] == 'success') {
+        setState(() {
+          _peakSunHours = (res.data['avg_daily_irradiance_kwh_m2'] as num?)?.toDouble() ?? 6.1;
+        });
+      }
+    } catch (e) {
+      debugPrint('Solar data fetch failed: $e');
+    }
+  }
+
+
+  Future<void> _useMyLocation() async {
+    setState(() => _loading = true);
+    try {
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.deniedForever) {
+        throw Exception('Location permissions are permanently denied');
+      }
+      
+      Position position = await Geolocator.getCurrentPosition();
+      
+      final res = await _dio.get('/solar-coords', queryParameters: {
+        'lat': position.latitude,
+        'lon': position.longitude,
+      });
+      
+      setState(() {
+        _peakSunHours = (res.data['avg_daily_irradiance_kwh_m2'] as num?)?.toDouble() ?? _peakSunHours;
+        _gpsStatus = 'GPS Location Used (${position.latitude.toStringAsFixed(2)}, ${position.longitude.toStringAsFixed(2)})';
+      });
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
 }

@@ -7,8 +7,14 @@ class ReportTemplate {
   static Future<void> generateAndShare({
     required Prediction prediction,
     required String operatingPoint,
+    double? thI,
+    double? solarKw,
+    double? annualSavingsBwp,
+    double? co2AvoidedTonnes,
+    double? ndviViq,
   }) async {
     final pdf = pw.Document();
+    final resilienceScore = _calculateResilienceScore(prediction.tier.name, ndviViq ?? 100.0, solarKw: solarKw ?? 0.0);
 
     pdf.addPage(
       pw.MultiPage(
@@ -20,7 +26,7 @@ class ReportTemplate {
             children: [
               pw.Text('BOTSWANA CLIMATE EARTH WATCH', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 4),
-              pw.Text('Satellite-Driven Drought Decision Support', style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+              pw.Text('Water-Energy-Food Nexus Decision Support', style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
               pw.SizedBox(height: 8),
               pw.Container(
                 padding: const pw.EdgeInsets.all(8),
@@ -29,7 +35,7 @@ class ReportTemplate {
                   border: pw.Border.all(color: PdfColors.red200),
                   borderRadius: pw.BorderRadius.circular(4),
                 ),
-                child: pw.Text('DECISION-SUPPORT ONLY. Human review required before action. Not designed for autonomous aid triggering.',
+                child: pw.Text('DECISION-SUPPORT ONLY. Human review required before action.',
                   style: pw.TextStyle(fontSize: 9, color: PdfColors.red900, fontWeight: pw.FontWeight.bold)),
               ),
               pw.Divider(thickness: 2, color: PdfColors.blueGrey900),
@@ -40,7 +46,7 @@ class ReportTemplate {
           return pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.Text('Model: Pula Watch v5 (RF + XGBoost) | Data: CHIRPS v2, NOAA ONI', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+              pw.Text('Model: Pula Watch v5 | Data: CHIRPS v2, NASA POWER, NOAA ONI', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
               pw.Text('Page ${context.pageNumber} of ${context.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
             ],
           );
@@ -92,14 +98,70 @@ class ReportTemplate {
                 pw.Text(prediction.primarySignalSentence, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 4),
                 pw.Text('Operating Point: $operatingPoint (Threshold: ${prediction.thresholdUsed})', style: const pw.TextStyle(fontSize: 10)),
-                pw.SizedBox(height: 4),
-                pw.Text('ENSO ONI: ${prediction.ensoOni.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 10)),
               ],
             ),
           ),
           pw.SizedBox(height: 24),
 
-          // 31 FEATURES TABLE
+          // HEAT STRESS (THI)
+          if (thI != null) ...[
+            pw.Container(
+              padding: const pw.EdgeInsets.all(12),
+              decoration: pw.BoxDecoration(color: thI >= 79 ? PdfColors.red50 : PdfColors.green50, borderRadius: pw.BorderRadius.circular(8)),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('HEAT STRESS (THI)', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: thI >= 79 ? PdfColors.red900 : PdfColors.green900)),
+                      pw.SizedBox(height: 4),
+                      pw.Text('Temperature-Humidity Index for Livestock', style: const pw.TextStyle(fontSize: 9)),
+                    ],
+                  ),
+                  pw.Text('${thI.toStringAsFixed(1)}', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: thI >= 79 ? PdfColors.red900 : PdfColors.green900)),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 16),
+          ],
+
+          // SOLAR BOREHOLE SIZING
+          if (solarKw != null) ...[
+            pw.Text('GREEN ENERGY ASSESSMENT', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 8),
+            pw.TableHelper.fromTextArray(
+              headers: ['Metric', 'Value'],
+              data: [
+                ['Recommended Solar Array', '${solarKw.toStringAsFixed(2)} kW'],
+                ['Estimated Annual Savings', 'P ${(annualSavingsBwp ?? 0).toStringAsFixed(0)}'],
+                ['CO₂ Avoided (IPCC Tier-1)', '${(co2AvoidedTonnes ?? 0).toStringAsFixed(2)} tonnes/year'],
+              ],
+              headerStyle: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+              cellStyle: const pw.TextStyle(fontSize: 9),
+              headerDecoration: const pw.BoxDecoration(color: PdfColors.green100),
+            ),
+            pw.SizedBox(height: 16),
+          ],
+
+          // CLIMATE RESILIENCE SCORE
+          pw.Container(
+            padding: const pw.EdgeInsets.all(16),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.green800),
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text('IPCC-ALIGNED RESILIENCE INDEX', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+                pw.Text('$resilienceScore / 100', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 18, color: PdfColors.green800)),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 24),
+
+          // FEATURES TABLE
           pw.Text('MODEL INPUT FEATURES (31)', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 8),
           pw.TableHelper.fromTextArray(
@@ -113,17 +175,10 @@ class ReportTemplate {
             headerStyle: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
             cellStyle: const pw.TextStyle(fontSize: 9),
             headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
-            cellAlignment: pw.Alignment.centerLeft,
-            columnWidths: {
-              0: const pw.FlexColumnWidth(3),
-              1: const pw.FlexColumnWidth(3),
-              2: const pw.FlexColumnWidth(2),
-              3: const pw.FlexColumnWidth(1.5),
-            },
           ),
           pw.SizedBox(height: 24),
 
-          // SIGN-OFF BLOCK (RBAC PLACEHOLDER FOR NOW)
+          // SIGN-OFF
           pw.Container(
             padding: const pw.EdgeInsets.all(16),
             decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400), borderRadius: pw.BorderRadius.circular(8)),
@@ -132,7 +187,7 @@ class ReportTemplate {
               children: [
                 pw.Text('SUPERVISOR VERIFICATION', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 8),
-                pw.Text('This report requires sign-off from a qualified District Agricultural Officer before any operational action is taken.', style: const pw.TextStyle(fontSize: 10)),
+                pw.Text('This report requires sign-off from a qualified District Agricultural Officer.', style: const pw.TextStyle(fontSize: 10)),
                 pw.SizedBox(height: 16),
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -174,21 +229,12 @@ class ReportTemplate {
     return PdfColors.green900;
   }
 
-
-  String _calculateResilienceScore(Map<String, dynamic> prediction) {
-    // Logic: Higher drought risk = lower resilience score
-    final tier = (prediction['tier'] ?? 'LOW').toString().toUpperCase();
-    final ndvi = (prediction['ndvi_viq'] as num?)?.toDouble() ?? 100.0;
-    
-    int score = 85; // Base score
-    
-    if (tier == 'HIGH') score -= 40;
-    if (tier == 'ELEVATED') score -= 20;
-    
+  static String _calculateResilienceScore(String tier, double ndvi) {
+    int score = 85;
+    if (tier.toUpperCase() == 'HIGH') score -= 40;
+    if (tier.toUpperCase() == 'ELEVATED') score -= 20;
     if (ndvi < 80) score -= 15;
     if (ndvi < 50) score -= 20;
-    
     return score.clamp(0, 100).toString();
   }
-
 }

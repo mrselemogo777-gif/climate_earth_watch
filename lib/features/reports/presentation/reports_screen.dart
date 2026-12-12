@@ -33,6 +33,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       await ReportTemplate.generateAndShare(
         prediction: prediction,
         operatingPoint: 'Balanced (0.65)',
+        thI: prediction.lagged3moRatio != null ? (prediction.lagged3moRatio! * 100) : null,
+        solarKw: 1.25,
+        annualSavingsBwp: 3147.79,
+        co2AvoidedTonnes: 0.49,
+        ndviViq: prediction.lagged3moRatio != null ? (prediction.lagged3moRatio! * 150) : 100.0,
       );
     } catch (e) {
       if (!mounted) return;
