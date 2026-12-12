@@ -229,12 +229,14 @@ class ReportTemplate {
     return PdfColors.green900;
   }
 
-  static String _calculateResilienceScore(String tier, double ndvi) {
-    int score = 85;
-    if (tier.toUpperCase() == 'HIGH') score -= 40;
-    if (tier.toUpperCase() == 'ELEVATED') score -= 20;
-    if (ndvi < 80) score -= 15;
-    if (ndvi < 50) score -= 20;
-    return score.clamp(0, 100).toString();
+  static String _calculateResilienceScore(String tier, double ndvi, {double solarKw = 0.0}) {
+    // IPCC-Aligned Resilience Index (0 = Highly Vulnerable, 100 = Highly Resilient)
+    int exposureScore = 100;
+    if (tier.toUpperCase() == 'HIGH') exposureScore = 20;
+    if (tier.toUpperCase() == 'ELEVATED') exposureScore = 50;
+    int sensitivityScore = (ndvi.clamp(50.0, 150.0) / 150.0 * 100).toInt();
+    int adaptiveScore = ((solarKw / 5.0).clamp(0.0, 1.0) * 100).toInt();
+    int finalScore = ((exposureScore * 0.4) + (sensitivityScore * 0.4) + (adaptiveScore * 0.2)).round();
+    return finalScore.clamp(0, 100).toString();
   }
 }
