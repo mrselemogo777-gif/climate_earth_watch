@@ -154,7 +154,15 @@ class ReportTemplate {
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
-                pw.Text('IPCC-ALIGNED RESILIENCE INDEX', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('IPCC-ALIGNED RESILIENCE INDEX', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+                    pw.SizedBox(height: 2),
+                    pw.Text('0-49: High Vulnerability | 50-74: Moderate | 75-100: High Resilience', style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey600)),
+                    pw.Text('(40% Drought Exposure, 40% NDVI Sensitivity, 20% Solar Capacity)', style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey600)),
+                  ],
+                ),
                 pw.Text('$resilienceScore / 100', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 18, color: PdfColors.green800)),
               ],
             ),
@@ -179,13 +187,15 @@ class ReportTemplate {
           pw.SizedBox(height: 24),
 
           // SIGN-OFF
-          pw.Container(
-            padding: const pw.EdgeInsets.all(16),
-            decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400), borderRadius: pw.BorderRadius.circular(8)),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text('SUPERVISOR VERIFICATION', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+          pw.Wrap(
+            children: [
+              pw.Container(
+                padding: const pw.EdgeInsets.all(16),
+                decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400), borderRadius: pw.BorderRadius.circular(8)),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('SUPERVISOR VERIFICATION', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 8),
                 pw.Text('This report requires sign-off from a qualified District Agricultural Officer.', style: const pw.TextStyle(fontSize: 10)),
                 pw.SizedBox(height: 16),
