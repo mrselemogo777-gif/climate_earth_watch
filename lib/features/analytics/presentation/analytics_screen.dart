@@ -32,6 +32,55 @@ class AnalyticsScreen extends StatelessWidget {
           _ensoSection(context, theme),
 
           const SizedBox(height: AppSpacing.xl),
+
+          // --- ABOUT SECTION ---
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ABOUT BOTSWANA CLIMATE EARTH WATCH',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.5,
+                      color: theme.colorScheme.primary,
+                    )),
+                const SizedBox(height: 8),
+                Text('Water-Energy-Food Nexus decision support for Botswana\'s agricultural sector.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600)),
+                const SizedBox(height: 16),
+
+                _aboutItem(theme, 'Data Sources',
+                    'CHIRPS v2 (rainfall), Sentinel-2 (NDVI), ERA5-Land (soil moisture), Open-Meteo (THI & 10-day forecast), NASA FIRMS (fires), NASA POWER (solar irradiance).'),
+                const SizedBox(height: 12),
+
+                _aboutItem(theme, 'Machine Learning',
+                    'XGBoost + Random Forest ensemble. 31 features (30 lagged rainfall + NOAA ONI). F1: 82.35%, Precision: 84.42%, Recall: 80.38%. Leakage-audited and validated on 2015/16 & 2018/19 El Niño droughts.'),
+                const SizedBox(height: 12),
+
+                _aboutItem(theme, 'Features',
+                    'Drought ML classification, THI heat stress alerts, polygon-filtered fire detection, 10-day rainfall forecasts, solar borehole sizing (hydraulic physics), offline field reports, and IPCC-Aligned Resilience Index PDF reports.'),
+                const SizedBox(height: 12),
+
+                _aboutItem(theme, 'Architecture',
+                    'Flutter (offline-first mobile) + FastAPI (Python backend on Render) + GitHub Actions (automated satellite data pipeline).'),
+                const SizedBox(height: 12),
+
+                _aboutItem(theme, 'Limitations',
+                    'Sentinel-2 is optical and subject to cloud cover during rainy season. Carbon estimates use IPCC Tier-1 defaults, not verified carbon credits. Solar irradiance uses regional NASA POWER grids (~50km resolution).'),
+                const SizedBox(height: 16),
+                Text('© 2027 Botswana Climate Earth Watch · All Rights Reserved',
+                    style: theme.textTheme.labelSmall?.copyWith(color: Colors.grey.shade500)),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: AppSpacing.xl),
         ],
       ),
     );
@@ -198,6 +247,18 @@ class AnalyticsScreen extends StatelessWidget {
             Text(f1, style: theme.textTheme.bodySmall),
           ],
         ),
+      ],
+    );
+  }
+
+
+  Widget _aboutItem(ThemeData theme, String title, String body) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 2),
+        Text(body, style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600, height: 1.4)),
       ],
     );
   }

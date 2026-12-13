@@ -69,6 +69,21 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
           const SizedBox(height: 4),
           Text('Calculate the solar pump needed to secure water for your livestock or crops.',
               style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12)),
+              
+          // Hero Image
+          const SizedBox(height: 16),
+          Container(
+            height: 160,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              image: const DecorationImage(
+                image: AssetImage('assets/images/solar_borehole.jpeg'),
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          
           const SizedBox(height: 24),
 
           // Preset Dropdown

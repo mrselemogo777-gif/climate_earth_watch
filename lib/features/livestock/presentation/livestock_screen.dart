@@ -323,7 +323,7 @@ class _LivestockScreenState extends State<LivestockScreen> {
                   padding: const EdgeInsets.all(16),
                   alignment: Alignment.bottomLeft,
                   child: const Text(
-                    'Protecting Botswana\'s livestock economy',
+                    'Rangeland water sources sustain livestock',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 13,
@@ -332,6 +332,49 @@ class _LivestockScreenState extends State<LivestockScreen> {
                   ),
                 ),
               ),
+// ACTION CARD: Link to Solar Calculator
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.accentCyan.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.solar_power, color: AppColors.accentCyan, size: 20),
+                        SizedBox(width: 8),
+                        Text('Secure Your Water Supply', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text('When pans and rivers dry up, a solar borehole pump can secure water for your herd. Size yours now.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Tap Insights -> ENERGY to size your solar pump.')),
+                          );
+                        },
+                        icon: const Icon(Icons.calculate, size: 16, color: AppColors.primaryDeep),
+                        label: const Text('Open Solar Calculator', style: TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.bold, fontSize: 12)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.accentCyan,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
               const SizedBox(height: AppSpacing.xl),
             ],
           ),
