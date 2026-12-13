@@ -121,7 +121,7 @@ class _CropsScreenState extends State<CropsScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              const Text('Crops & Planting',
+              const Text('Soil & Crop Health',
                   style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1.2)),
               const SizedBox(height: 4),
               Text('Planting readiness by district based on current soil moisture',

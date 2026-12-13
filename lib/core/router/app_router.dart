@@ -91,12 +91,12 @@ class AppShell extends StatelessWidget {
             NavigationDestination(
               icon: Icon(Icons.agriculture_outlined, color: Colors.white54),
               selectedIcon: Icon(Icons.agriculture, color: Color(0xFF38BDF8)),
-              label: 'Crops',
+              label: 'Crop & Soil',
             ),
             NavigationDestination(
               icon: Icon(Icons.grass_outlined, color: Colors.white54),
               selectedIcon: Icon(Icons.grass, color: Color(0xFF38BDF8)),
-              label: 'Livestock',
+              label: 'Rangeland',
             ),
             NavigationDestination(
               icon: Icon(Icons.insights_outlined, color: Colors.white54),

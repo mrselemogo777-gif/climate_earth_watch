@@ -130,7 +130,7 @@ class _LivestockScreenState extends State<LivestockScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              const Text('Pasture & Rangeland',
+              const Text('Rangeland & Environmental Health',
                   style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1.2)),
               const SizedBox(height: 6),
               Container(
