@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../../../core/config/api_config.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../../core/design/tokens/colors.dart';
 import '../../../core/design/tokens/spacing.dart';
 
@@ -55,7 +54,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
     if (mounted) {
       final msg = synced > 0
-          ? 'Synced $synced reports to national database.'
+          ? 'Synced $synced reports to national cloud database.'
           : 'No internet connection. Reports kept locally.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: synced > 0 ? AppColors.riskLow : AppColors.riskElevated),
@@ -77,7 +76,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Observation saved locally. Tap Sync to send to the national database.'),
+        content: Text('Observation saved locally. Tap Sync to send to the national cloud database.'),
         backgroundColor: AppColors.riskLow,
       ),
     );
@@ -182,17 +181,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Share.share('PULA WATCH ALERT: Drought conditions are being monitored in your district. Please conserve water.');
-                  },
-                  icon: const Icon(Icons.chat, color: Color(0xFF25D366)), // WhatsApp green
-                  label: const Text('WhatsApp', style: TextStyle(color: Color(0xFF25D366))),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF25D366)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
                 ),
               ),
             ],
