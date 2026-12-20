@@ -1,7 +1,7 @@
 name: climate_earth_watch
 description: "Botswana Climate Earth Watch - Drought & Crop Intelligence"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.10.0
@@ -19,7 +19,7 @@ dependencies:
   # Routing & Network
   go_router: ^13.2.0
   dio: ^5.4.1
-  connectivity_plus: ^6.0.1
+  connectivity_plus: ^7.3.1
 
   # Storage
   hive_flutter: ^1.1.0

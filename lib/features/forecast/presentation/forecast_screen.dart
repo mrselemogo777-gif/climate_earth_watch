@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/offline_aware_scaffold.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:dio/dio.dart';
@@ -38,6 +39,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
   String? _selectedDistrict;
   int? _selectedYear;
   String? _selectedDekad;
+  String? _latestAvailableDekad;
   String? _latestDekad;
   Map<String, dynamic>? _result;
   bool _formLoading = false;
@@ -78,6 +80,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
       final response = await _dio.get('/forecast/latest');
       setState(() {
         _latest = response.data as Map<String, dynamic>;
+        _latestAvailableDekad = _latest!['dekad'] as String?;
         _loading = false;
       });
     } catch (e) {
@@ -137,14 +140,14 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
 
   List<String> _getDekads(int year) {
     final dekads = <String>[];
-    final today = DateTime.now();
-    final todayStr = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    // Use the latest available dekad from the API as the hard limit, not today's date
+    final limitStr = _latestAvailableDekad ?? '2026-11-21';
     
     for (int month = 1; month <= 12; month++) {
       for (int day in [1, 11, 21]) {
         final d = '$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
         // Hard stop: never show a date in the future
-        if (d.compareTo(todayStr) > 0) {
+        if (d.compareTo(limitStr) > 0) {
           return dekads;
         }
         dekads.add(d);
@@ -175,6 +178,8 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
         if (_result != null && _result!['tier'] != null) {
           final box = Hive.box('profile');
           box.put('last_tier', _result!['tier']);
+          box.put('selected_district', _selectedDistrict);
+          box.put('selected_dekad', _selectedDekad);
           box.put('last_district', _selectedDistrict);
           box.put('last_dekad', _selectedDekad);
         }
@@ -188,7 +193,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return OfflineAwareScaffold(
       backgroundColor: AppColors.primaryDeep,
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppColors.accentCyan))
@@ -199,11 +204,11 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.wifi_off, color: AppColors.riskHigh, size: 48),
+                    const Icon(Icons.signal_wifi_off, color: AppColors.accentCyan, size: 48),
                     const SizedBox(height: 16),
-                    const Text('Connection interrupted', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text('No internet connection', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
-                    const Text('The emulator lost connection to the live satellite server.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 13)),
+                    const Text('Connect to Wi-Fi or mobile data to sync live satellite data. Your cached data will update automatically when you are back online.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 12)),
                     const SizedBox(height: 24),
                     ElevatedButton.icon(
                       onPressed: () {
@@ -212,7 +217,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
     _fetch();
                       },
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Retry Connection'),
+                      label: const Text('Retry', style: TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.accentCyan,
                         foregroundColor: AppColors.primaryDeep,
@@ -275,30 +280,6 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
               const Text('LIVE MONITOR',
                   style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 2.0)),
               const Spacer(),
-              GestureDetector(
-                onTap: () async {
-                  await context.push('/profile');
-                  setState(() {}); // refresh avatar after returning
-                },
-                child: Builder(builder: (context) {
-                  final box = Hive.box('profile');
-                  final photoPath = box.get('photo_path') as String?;
-                  return Container(
-                    width: 32, height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: photoPath == null ? AppColors.accentGradient : null,
-                      color: photoPath != null ? AppColors.surface : null,
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                    ),
-                    child: ClipOval(
-                      child: photoPath != null
-                          ? Image.file(File(photoPath), fit: BoxFit.cover, width: 32, height: 32)
-                          : const Icon(Icons.person, size: 20, color: AppColors.primaryDeep),
-                    ),
-                  );
-                }),
-              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -307,7 +288,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
           if (_latest != null) ...[
             const SizedBox(height: 4),
             Text(
-              'Dekad ${_latest!['dekad']}  ·  ${_latest!['predictions'].length} districts',
+              'Dekad ${_latestAvailableDekad ?? _latest!['dekad']}  ·  ${_latest!['predictions'].length} districts',
               style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11),
             ),
           ],
@@ -398,7 +379,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
         const Text('HISTORICAL QUERY',
             style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
         const SizedBox(height: 4),
-        Text('Classify any district for any dekad since 1981',
+        Text('Classify rainfall-based drought for any past dekad (CHIRPS + ENSO, 1981–present).',
             style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
@@ -527,7 +508,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
             ),
           ],
           const SizedBox(height: 8),
-          Text('Human review required before action.',
+          Text('',
               style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
         ],
       ),
@@ -588,11 +569,6 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('FOOD SECURITY',
-            style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-        const SizedBox(height: 8),
-        FoodSecurityBanner(predictions: predictions),
-        const SizedBox(height: AppSpacing.lg),
         const Text('DISTRICT STATUS',
             style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
         const SizedBox(height: 8),
@@ -651,7 +627,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Live nowcast of current drought status. Not a forecast. Human review required before action.',
+              'Live nowcast of current drought status. Not a forecast',
               style: TextStyle(color: AppColors.riskElevated.withValues(alpha: 0.9), fontSize: 10, height: 1.4),
             ),
           ),
@@ -668,6 +644,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
       if (list.isNotEmpty) {
         setState(() {
           _latestDekad = list.first['dekad'] as String;
+          _latestAvailableDekad = _latestDekad;
           // Auto-select it
           if (_selectedDekad == null) {
             _selectedDekad = _latestDekad;

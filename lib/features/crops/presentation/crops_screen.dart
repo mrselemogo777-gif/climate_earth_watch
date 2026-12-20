@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/offline_aware_scaffold.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:dio/dio.dart';
 import '../../../core/config/api_config.dart';
@@ -56,12 +57,36 @@ class _CropsScreenState extends State<CropsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return OfflineAwareScaffold(
       backgroundColor: AppColors.primaryDeep,
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppColors.accentCyan))
           : _error != null
-              ? Center(child: Text('Error: $_error', style: const TextStyle(color: AppColors.riskHigh)))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.signal_wifi_off, color: AppColors.accentCyan, size: 48),
+                        const SizedBox(height: 16),
+                        const Text('No internet connection', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        const Text('Connect to Wi-Fi or mobile data to sync live satellite data. Your cached data will update automatically when you are back online.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        const SizedBox(height: 20),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            setState(() { _loading = true; _error = null; });
+                            _fetch();
+                          },
+                          icon: const Icon(Icons.refresh, color: AppColors.primaryDeep),
+                          label: const Text('Retry', style: TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.accentCyan),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               : RefreshIndicator(
                   onRefresh: _fetch,
                   color: AppColors.accentCyan,
@@ -369,7 +394,7 @@ class _CropsScreenState extends State<CropsScreen> {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => _showForecast(context, p.district),
-              icon: const Icon(Icons.cloud, size: 16, color: AppColors.primaryDeep),
+              icon: const Icon(Icons.cloudy_snowing, size: 16, color: AppColors.primaryDeep),
               label: const Text(
                 "10-DAY FORECAST",
                 style: TextStyle(
@@ -510,7 +535,7 @@ class _CropsScreenState extends State<CropsScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.cloud, color: AppColors.accentCyan, size: 24),
+                    const Icon(Icons.cloudy_snowing, color: AppColors.accentCyan, size: 24),
                     const SizedBox(width: 12),
                     Text('$district: 10-Day Forecast', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                   ],
@@ -530,7 +555,7 @@ class _CropsScreenState extends State<CropsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text('${f.anomalyPct.toStringAsFixed(0)}%', style: TextStyle(color: color, fontSize: 32, fontWeight: FontWeight.w900)),
-                        const Text('of Historical Avg', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        const Text('of Same-Dekad Baseline', style: TextStyle(color: Colors.white54, fontSize: 12)),
                       ],
                     ),
                   ],
@@ -543,7 +568,7 @@ class _CropsScreenState extends State<CropsScreen> {
                     children: [
                       Icon(Icons.info_outline, color: color, size: 16),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('Status: ${f.status}. Historical baseline for this quarter: ${f.baselineMm} mm.', style: TextStyle(color: color, fontSize: 12))),
+                      Expanded(child: Text('Status: ${f.status}. Same-dekad baseline: ${f.baselineMm} mm. 10-day weather forecast, not a seasonal outlook.', style: TextStyle(color: color, fontSize: 12))),
                     ],
                   ),
                 ),

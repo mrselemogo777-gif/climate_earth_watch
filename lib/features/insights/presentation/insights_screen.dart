@@ -65,7 +65,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 const SizedBox(width: 8),
                 _buildPill(3, 'ENERGY'),
                 const SizedBox(width: 8),
-                if (Hive.box('profile').get('role') == 'officer') ...[
+                if (Hive.box('profile').get('role') == 'officer' || Hive.box('profile').get('role') == 'farmer') ...[
                   _buildPill(4, 'FEEDBACK'),
                 ],
               ],
@@ -128,70 +128,47 @@ class _FoodSecurityView extends StatefulWidget {
 
 class _FoodSecurityViewState extends State<_FoodSecurityView> {
   bool _loading = true;
-  int _highRiskDistricts = 0;
-  int _heatStressDistricts = 0;
-  int _fireCount = 0;
-  double _co2Tonnes = 0.0;
-  List<String> _criticalDistricts = [];
+  int _droughtDistricts = 0;
+  int _pastureDistricts = 0;
+  int _soilMoistureDistricts = 0;
+  String? _foodError;
 
   @override
   void initState() {
     super.initState();
-    _fetchNationalStatus();
+    _fetchFoodStatus();
   }
 
-  Future<void> _fetchNationalStatus() async {
+  Future<void> _fetchFoodStatus() async {
     try {
       final dio = Dio(BaseOptions(baseUrl: ApiConfig.baseUrl));
       
-      // 1. Fetch ML Drought Risk
       final forecastRes = await dio.get('/forecast/latest');
       final preds = forecastRes.data['predictions'] as List;
-      int high = 0;
-      List<String> critical = [];
+      
+      int drought = 0;
+      int pasture = 0;
+      int soil = 0;
+      
       for (var p in preds) {
-        if (p['tier'] == 'HIGH') {
-          high++;
-          critical.add(p['district']);
-        }
-      }
-
-      // 2. Fetch THI Heat Stress
-      final thiRes = await dio.get('/forecast/rainfall/merged');
-      final thiData = thiRes.data['data'] as List;
-      int heatStress = 0;
-      List<Map<String, dynamic>> heatDistricts = [];
-      for (var d in thiData) {
-        final thi = (d['max_thi'] as num?)?.toDouble() ?? 0.0;
-        if (thi >= 79.0) {
-          heatStress++;
-          heatDistricts.add({'district': d['district'], 'thi': thi});
-        }
-      }
-
-      // 3. Fetch Fires
-      final fireRes = await dio.get('/fires');
-      final fires = fireRes.data['count'] as int? ?? 0;
-      final co2 = (fireRes.data['estimated_co2_tonnes'] as num?)?.toDouble() ?? 0.0;
-
-      // 4. Sort heat districts and pick top 3 for the critical list
-      heatDistricts.sort((a, b) => (b['thi'] as double).compareTo(a['thi'] as double));
-      if (critical.isEmpty) {
-        for (var i = 0; i < heatDistricts.length && i < 3; i++) {
-          critical.add('${heatDistricts[i]['district']} (THI ${(heatDistricts[i]['thi'] as double).toStringAsFixed(1)})');
-        }
+        if (p['tier'] == 'HIGH') drought++;
+        final ndvi = (p['ndvi_viq'] as num?)?.toDouble() ?? 100.0;
+        if (ndvi < 80) pasture++;
+        final smStatus = (p['soil_moisture_status'] ?? '').toString().toUpperCase();
+        if (smStatus == 'DRY') soil++;
       }
 
       setState(() {
-        _highRiskDistricts = high;
-        _criticalDistricts = critical;
-        _heatStressDistricts = heatStress;
-        _fireCount = fires;
-        _co2Tonnes = co2;
+        _droughtDistricts = drought;
+        _pastureDistricts = pasture;
+        _soilMoistureDistricts = soil;
         _loading = false;
       });
     } catch (e) {
-      setState(() => _loading = false);
+      setState(() {
+        _foodError = 'No internet connection. Connect to Wi-Fi or mobile data to sync live satellite data.';
+        _loading = false;
+      });
     }
   }
 
@@ -200,29 +177,63 @@ class _FoodSecurityViewState extends State<_FoodSecurityView> {
     if (_loading) {
       return const Center(child: CircularProgressIndicator(color: AppColors.accentCyan));
     }
+    if (_foodError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.signal_wifi_off, color: AppColors.accentCyan, size: 48),
+              const SizedBox(height: 16),
+              const Text('No internet connection', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(_foodError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: () {
+                  setState(() { _loading = true; _foodError = null; });
+                  _fetchFoodStatus();
+                },
+                icon: const Icon(Icons.refresh, color: AppColors.primaryDeep),
+                label: const Text('Retry', style: TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.accentCyan),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
-    // 3-Tier Compound Risk Logic
-    final bool hasDrought = _highRiskDistricts > 0;
-    final bool hasHeat = _heatStressDistricts >= 5; // 5+ districts in heat danger
-    final bool hasFires = _fireCount >= 10; // 10+ active fires
-    
-    final int activeThreats = (hasDrought ? 1 : 0) + (hasHeat ? 1 : 0) + (hasFires ? 1 : 0);
-    
-    final String statusLevel = activeThreats >= 2 ? 'CRISIS' : activeThreats == 1 ? 'ADVISORY' : 'NORMAL';
-    final Color statusColor = statusLevel == 'CRISIS' ? AppColors.riskHigh : statusLevel == 'ADVISORY' ? AppColors.riskElevated : AppColors.riskLow;
-    final String statusTitle = statusLevel == 'CRISIS' ? 'COMPOUND AGRICULTURAL CRISIS' : statusLevel == 'ADVISORY' ? 'ELEVATED AGRICULTURAL ADVISORY' : 'NORMAL — NO IMMEDIATE THREAT';
-    final String statusSubtitle = statusLevel == 'CRISIS' ? 'Multiple threats overlapping. Immediate intervention required.' : statusLevel == 'ADVISORY' ? 'Seasonal heat stress active. Monitor crops and livestock closely.' : 'All 10 districts within safe seasonal thresholds.';
-    final bool isNationalCrisis = activeThreats >= 1;
+    final bool isFoodCrisis = _droughtDistricts >= 3 || _pastureDistricts >= 5;
+    final bool isWaterStress = _soilMoistureDistricts >= 7;
+    final bool isAllClear = _droughtDistricts == 0 && _pastureDistricts == 0 && _soilMoistureDistricts == 0;
+    final Color statusColor = isFoodCrisis ? AppColors.riskHigh : isWaterStress ? AppColors.riskElevated : AppColors.riskLow;
+    final String statusTitle = isFoodCrisis ? 'FOOD PRODUCTION AT RISK' : isWaterStress ? 'FOOD PRODUCTION STABLE — WATER STRESS WATCH' : isAllClear ? 'FOOD PRODUCTION STABLE' : 'FOOD PRODUCTION STABLE';
+    final String statusSubtitle = isFoodCrisis
+        ? 'Multiple districts are showing crop or pasture failure. Immediate intervention required.'
+        : isWaterStress
+            ? 'Rainfall and pasture are normal. Soil moisture is dry in $_soilMoistureDistricts of 10 districts — monitor crops for moisture stress.'
+            : isAllClear
+                ? 'Rainfall, pasture, and soil moisture are all within normal ranges.'
+                : 'Rainfall and pasture are normal. Monitor soil moisture closely.';
+
+    String cropLabel = _droughtDistricts == 0 ? 'None' : '$_droughtDistricts of 10 districts';
+    String pastureLabel = _pastureDistricts == 0 ? 'None' : '$_pastureDistricts of 10 districts';
+    String waterLabel = _soilMoistureDistricts == 0 ? 'None' : '$_soilMoistureDistricts of 10 districts';
+
+    Color cropColor = _droughtDistricts >= 3 ? AppColors.riskHigh : _droughtDistricts >= 1 ? AppColors.riskElevated : AppColors.riskLow;
+    Color pastureColor = _pastureDistricts >= 5 ? AppColors.riskHigh : _pastureDistricts >= 1 ? AppColors.riskElevated : AppColors.riskLow;
+    Color waterColor = _soilMoistureDistricts >= 7 ? AppColors.riskElevated : _soilMoistureDistricts >= 1 ? AppColors.riskLow : AppColors.riskLow;
 
     return Container(
       color: AppColors.primaryDeep,
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
-          const Text('NATIONAL RISK SUMMARY', style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+          const Text('NATIONAL FOOD SECURITY STATUS', style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
           const SizedBox(height: 16),
 
-          // Status Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -232,19 +243,17 @@ class _FoodSecurityViewState extends State<_FoodSecurityView> {
             ),
             child: Column(
               children: [
-                Icon(
-                  statusLevel == 'CRISIS' ? Icons.warning_amber_rounded : statusLevel == 'ADVISORY' ? Icons.visibility : Icons.check_circle_outline, 
-                  color: statusColor, size: 40),
+                Icon(isFoodCrisis ? Icons.warning_amber_rounded : isWaterStress ? Icons.visibility : Icons.check_circle_outline, color: statusColor, size: 40),
                 const SizedBox(height: 12),
                 Text(
                   statusTitle,
-                  style: TextStyle(color: statusColor, fontSize: 14, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: statusColor, fontSize: 16, fontWeight: FontWeight.w800),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   statusSubtitle,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -252,66 +261,70 @@ class _FoodSecurityViewState extends State<_FoodSecurityView> {
           ),
           const SizedBox(height: 24),
 
-          // Metrics Grid
-          const Text('THREAT BREAKDOWN', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),
+          const Text('FOOD PRODUCTION INDICATORS', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Row(
             children: [
-              _metricCard('Drought (ML)', '$_highRiskDistricts / 10', 'Districts HIGH', AppColors.riskHigh),
+              _indicatorCard('Crop Failure', cropLabel, 'Rainfall-based drought (seasonal)', cropColor),
               const SizedBox(width: 12),
-              _metricCard('Heat Stress', '$_heatStressDistricts / 10', 'THI > 79', AppColors.riskElevated),
+              _indicatorCard('Pasture Failure', pastureLabel, 'Threshold: NDVI < 80% of normal', pastureColor),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              _metricCard('Veld Fires', '$_fireCount', 'Active anomalies', AppColors.riskHigh),
+              _indicatorCard('Water Stress', waterLabel, 'Soil moisture dry', waterColor),
               const SizedBox(width: 12),
-              _metricCard('Carbon Release', '${_co2Tonnes.toStringAsFixed(0)}t', 'CO₂ (IPCC)', AppColors.accentCyan),
+              _indicatorCard('Data Source', 'CHIRPS + Sentinel-2', 'ERA5-Land', Colors.white54),
             ],
           ),
           const SizedBox(height: 24),
 
-          // Critical Districts List
-          if (_criticalDistricts.isNotEmpty) ...[
-            const Text('DISTRICTS REQUIRING INTERVENTION', style: TextStyle(color: AppColors.riskHigh, fontSize: 12, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            ..._criticalDistricts.map((d) => Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.riskHigh.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.riskHigh.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.location_on, color: AppColors.riskHigh, size: 16),
-                  const SizedBox(width: 8),
-                  Text(d, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  const Spacer(),
-                  const Text('TOP THREAT DISTRICT', style: TextStyle(color: AppColors.riskHigh, fontSize: 9, fontWeight: FontWeight.w800)),
-                ],
-              ),
-            )),
-          ] else ...[
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Center(
-                child: Text('No severe drought detected. Top heat-stressed districts shown below.', style: TextStyle(color: Colors.white54, fontSize: 12)),
-              ),
-            ),
-          ],
+          const Text('AGRO-CLIMATIC DRIVERS', style: TextStyle(color: AppColors.accentCyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+          const SizedBox(height: 8),
+          _factorRow('Rainfall & Drought', 'CHIRPS satellite rainfall vs. baseline', '$_droughtDistricts / 10 districts in drought', _droughtDistricts >= 3 ? AppColors.riskHigh : AppColors.riskLow),
+          _factorRow('Pasture & Grazing', 'Sentinel-2 NDVI vegetation health', '$_pastureDistricts / 10 districts below normal', _pastureDistricts >= 5 ? AppColors.riskHigh : AppColors.riskLow),
+          _factorRow('Soil Moisture', 'ERA5-Land root-zone water', '$_soilMoistureDistricts / 10 districts dry', _soilMoistureDistricts >= 7 ? AppColors.riskElevated : AppColors.riskLow),
+          _factorRow('Data Coverage', 'Satellite pipeline for all 10 districts', '10 / 10 districts reporting', AppColors.riskLow),
+
+          const SizedBox(height: 16),
+          Text('Note: Crop Failure reflects seasonal rainfall-based drought, not current root-zone moisture. Food security also depends on economic access, food prices, imports, and stability — not shown here.', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 10)),
+          const SizedBox(height: 4),
+          Text('Source: CHIRPS rainfall, Sentinel-2 NDVI, ERA5-Land soil moisture.', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 10)),
         ],
       ),
     );
   }
 
-  Widget _metricCard(String title, String value, String subtitle, Color color) {
+  Widget _factorRow(String title, String source, String status, Color color) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 2),
+                Text(source, style: const TextStyle(color: Colors.white54, fontSize: 9)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(status, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+
+  Widget _indicatorCard(String title, String value, String subtitle, Color color) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -325,7 +338,7 @@ class _FoodSecurityViewState extends State<_FoodSecurityView> {
           children: [
             Text(title, style: const TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text(value, style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.w900)),
+            Text(value, style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 2),
             Text(subtitle, style: const TextStyle(color: Colors.white38, fontSize: 9)),
           ],

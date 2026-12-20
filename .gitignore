@@ -25,3 +25,5 @@ venv/
 backend/venv/
 *.pyc
 __pycache__/
+android/key.properties
+*.jks

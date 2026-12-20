@@ -1,3 +1,4 @@
+import 'package:hive_flutter/hive_flutter.dart';
 import '../../../core/models/district.dart';
 import '../../../core/models/prediction.dart';
 import '../../../core/network/api_client.dart';
@@ -6,13 +7,16 @@ class AnalyticsRepository {
   final ApiClient _client = ApiClient();
 
   Future<Prediction> getPrediction(String districtId, String districtName) async {
-    // Fetch the latest forecast first to get the current live dekad
-    final latest = await _client.getLatestClassification();
-    final latestDekad = latest.isNotEmpty ? (latest.first['dekad'] as String) : '2026-10-21';
+    final box = Hive.box('profile');
+    
+    // Get the district and dekad the user selected on Live Monitor
+    final savedDistrict = box.get('selected_district', defaultValue: districtName.toUpperCase());
+    final savedDekad = box.get('selected_dekad', defaultValue: '2026-11-21');
 
+    // Call /predict with the EXACT district and dekad the user selected
     final response = await _client.classify(
-      district: districtName.toUpperCase(),
-      dekadDate: latestDekad,
+      district: savedDistrict,
+      dekadDate: savedDekad,
     );
 
     final tierStr = response['tier'] as String;
@@ -24,9 +28,10 @@ class AnalyticsRepository {
 
     return Prediction(
       districtId: districtId,
-      districtName: districtName,
-      year: int.parse(latestDekad.split("-")[0]),
-      dekad: int.parse(latestDekad.split("-")[1]),
+      districtName: savedDistrict, // Use the actual selected district
+      year: int.parse(savedDekad.split("-")[0]),
+      dekad: int.parse(savedDekad.split("-")[1]),
+      dekadDate: savedDekad,
       tier: tier,
       probability: (response['probability'] as num).toDouble(),
       thresholdUsed: 0.65,

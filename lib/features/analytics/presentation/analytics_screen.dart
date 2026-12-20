@@ -51,7 +51,7 @@ class AnalyticsScreen extends StatelessWidget {
                       color: theme.colorScheme.primary,
                     )),
                 const SizedBox(height: 8),
-                Text('Water-Energy-Food Nexus decision support for Botswana\'s agricultural sector.',
+                Text('Satellite-driven climate intelligence for Botswana — monitoring drought, heat, fires, pasture, crops, and water security.',
                     style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600)),
                 const SizedBox(height: 16),
 
@@ -67,13 +67,9 @@ class AnalyticsScreen extends StatelessWidget {
                     'Drought ML classification, THI heat stress alerts, polygon-filtered fire detection, 10-day rainfall forecasts, solar borehole sizing (hydraulic physics), offline field reports, and IPCC-Aligned Resilience Index PDF reports.'),
                 const SizedBox(height: 12),
 
-                _aboutItem(theme, 'Architecture',
-                    'Flutter (offline-first mobile) + FastAPI (Python backend on Render) + GitHub Actions (automated satellite data pipeline).'),
-                const SizedBox(height: 12),
 
-                _aboutItem(theme, 'Limitations',
-                    'Sentinel-2 is optical and subject to cloud cover during rainy season. Carbon estimates use IPCC Tier-1 defaults, not verified carbon credits. Solar irradiance uses regional NASA POWER grids (~50km resolution).'),
-                const SizedBox(height: 16),
+
+
                 Text('© 2027 Botswana Climate Earth Watch · All Rights Reserved',
                     style: theme.textTheme.labelSmall?.copyWith(color: Colors.grey.shade500)),
               ],

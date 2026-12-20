@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:dio/dio.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../../core/config/api_config.dart';
@@ -29,13 +30,12 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
   double get _litersPerUnit {
     if (_preset == 'Cattle Post (Moraka)') return 50.0;
     if (_preset == 'Smallstock (Goats/Sheep)') return 8.0;
-    return 40000.0; // Drip irrigation per hectare
+    return 8.0; // Drip irrigation per hectare
   }
 
   String get _unitLabel {
     if (_preset == 'Cattle Post (Moraka)') return 'head of cattle';
-    if (_preset == 'Smallstock (Goats/Sheep)') return 'goats/sheep';
-    return 'hectares';
+    return 'goats/sheep';
   }
 
   double get _dailyLiters => _quantity * _litersPerUnit;
@@ -50,6 +50,9 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
         'peak_sun_hours': _peakSunHours, // Botswana average
       });
       setState(() => _result = res.data);
+      if (res.data['recommended_solar_kw'] != null) {
+        Hive.box('profile').put('solar_kw', (res.data['recommended_solar_kw'] as num).toDouble());
+      }
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -156,8 +159,10 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
               fillColor: AppColors.surface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
             ),
-            items: ['Cattle Post (Moraka)', 'Smallstock (Goats/Sheep)', 'Drip Irrigation'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-            onChanged: (v) => setState(() { _preset = v!; _quantity = v == 'Drip Irrigation' ? 1 : 100; }),
+            items: ['Cattle Post (Moraka)', 'Smallstock (Goats/Sheep)']
+                .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                .toList(),
+            onChanged: (v) => setState(() { _preset = v!; _quantity = 100; }),
           ),
           const SizedBox(height: 16),
 
@@ -165,9 +170,9 @@ class _SolarCalculatorScreenState extends State<SolarCalculatorScreen> {
           Text('Number of $_unitLabel: ${_quantity.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           Slider(
             value: _quantity,
-            min: _preset == 'Drip Irrigation' ? 1 : 10,
-            max: _preset == 'Drip Irrigation' ? 50 : 1000,
-            divisions: _preset == 'Drip Irrigation' ? 49 : 99,
+            min: 10,
+            max: 1000,
+            divisions: 99,
             activeColor: AppColors.accentCyan,
             onChanged: (v) => setState(() => _quantity = v),
           ),

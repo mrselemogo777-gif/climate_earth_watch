@@ -16,6 +16,7 @@ class Prediction extends Equatable {
   final String districtName;
   final int year;
   final int dekad;
+  final String dekadDate;
   final RiskTier tier;
   final double probability;
   final double thresholdUsed;
@@ -30,6 +31,7 @@ class Prediction extends Equatable {
     required this.districtName,
     required this.year,
     required this.dekad,
+    required this.dekadDate,
     required this.tier,
     required this.probability,
     required this.thresholdUsed,
@@ -47,5 +49,5 @@ class Prediction extends Equatable {
   }
 
   @override
-  List<Object?> get props => [districtId, year, dekad, tier, probability];
+  List<Object?> get props => [districtId, year, dekad, dekadDate, tier, probability];
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/offline_aware_scaffold.dart';
 import 'package:dio/dio.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/design/tokens/colors.dart';
@@ -16,7 +17,7 @@ class LivestockScreen extends StatefulWidget {
 class _LivestockScreenState extends State<LivestockScreen> {
   final Dio _dio = Dio(BaseOptions(
     baseUrl: ApiConfig.baseUrl,
-    connectTimeout: const Duration(seconds: 15),
+    connectTimeout: const Duration(seconds: 60),
   ));
 
   List<DistrictPrediction> _predictions = [];
@@ -24,6 +25,7 @@ class _LivestockScreenState extends State<LivestockScreen> {
   String? _error;
   double? _maxThi;
   int _fireCount = 0;
+  Map<String, int> _firesByDistrict = {};
   String _lastSyncTime = '';
   double _fireCo2 = 0.0;
   String _fireBreakdown = '';
@@ -67,6 +69,7 @@ class _LivestockScreenState extends State<LivestockScreen> {
           _fireCount = fireRes.data['count'] ?? 0;
           _fireCo2 = (fireRes.data['estimated_co2_tonnes'] as num?)?.toDouble() ?? 0.0;
           _fireBreakdown = breakdown;
+          _firesByDistrict = Map<String, int>.from(fireRes.data['fires_by_district'] ?? {});
           _lastSyncTime = timeStr;
         });
       } catch (e) {
@@ -87,12 +90,36 @@ class _LivestockScreenState extends State<LivestockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return OfflineAwareScaffold(
       backgroundColor: AppColors.primaryDeep,
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppColors.accentCyan))
           : _error != null
-              ? Center(child: Text('Error: $_error', style: const TextStyle(color: AppColors.riskHigh)))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.signal_wifi_off, color: AppColors.accentCyan, size: 48),
+                        const SizedBox(height: 16),
+                        const Text('No internet connection', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        const Text('Connect to Wi-Fi or mobile data to sync live satellite data. Your cached data will update automatically when you are back online.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        const SizedBox(height: 20),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            setState(() { _loading = true; _error = null; });
+                            _fetch();
+                          },
+                          icon: const Icon(Icons.refresh, color: AppColors.primaryDeep),
+                          label: const Text('Retry', style: TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.accentCyan),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               : _buildContent(),
     );
   }
@@ -254,9 +281,11 @@ class _LivestockScreenState extends State<LivestockScreen> {
                         const SizedBox(height: 12),
                       ],
                       if (_fireCount > 0) ...[
-                        Text("• $_fireCount ACTIVE VELD FIRES DETECTED", style: const TextStyle(color: AppColors.riskHigh, fontSize: 12, fontWeight: FontWeight.bold)),
+                        Text("• $_fireCount ACTIVE THERMAL ANOMALIES", style: const TextStyle(color: AppColors.riskHigh, fontSize: 12, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 4),
                         Text("Estimated carbon release: $_fireCo2 tonnes CO₂ (IPCC Tier-1). Active in: $_fireBreakdown", style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                        const SizedBox(height: 8),
+                        const Text("Source: NASA FIRMS NOAA-20 (24h). Thermal anomalies may include agricultural burns or industrial heat. Polygon-filtered to Botswana.", style: TextStyle(color: Colors.white38, fontSize: 9)),
                         const SizedBox(height: 8),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),

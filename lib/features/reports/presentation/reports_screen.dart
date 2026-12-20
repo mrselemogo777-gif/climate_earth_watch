@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import '../../../core/config/api_config.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import '../../../core/design/tokens/spacing.dart';
 import '../../../core/design/tokens/colors.dart';
 import '../../analytics/data/analytics_repository.dart';
@@ -13,8 +16,16 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  String _selectedDistrict = 'CENTRAL';
+  String _selectedDistrict = Hive.box('profile').get('selected_district', defaultValue: 'CENTRAL');
+  
+  @override
+  void initState() {
+    super.initState();
+    _fetchLiveDate();
+  }
   bool _isGenerating = false;
+  int _liveFireCount = 0;
+  double _liveFireCo2 = 0.0;
   String _liveDekad = 'Loading...';
 
   final districts = [
@@ -26,6 +37,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     setState(() => _isGenerating = true);
     try {
       final repo = AnalyticsRepository();
+      _fetchLiveFires();
       final prediction = await repo.getPrediction(
         _selectedDistrict.toLowerCase().replaceAll(' ', '_'),
         _selectedDistrict,
@@ -34,10 +46,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         prediction: prediction,
         operatingPoint: 'Balanced (0.65)',
         thI: prediction.lagged3moRatio != null ? (prediction.lagged3moRatio! * 100) : null,
-        solarKw: 1.25,
+        solarKw: Hive.box('profile').get('solar_kw', defaultValue: 0.0),
         annualSavingsBwp: 3147.79,
         co2AvoidedTonnes: 0.49,
         ndviViq: prediction.lagged3moRatio != null ? (prediction.lagged3moRatio! * 150) : 100.0,
+        fireCount: _liveFireCount,
+        fireCo2: _liveFireCo2,
       );
     } catch (e) {
       if (!mounted) return;
@@ -83,7 +97,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'This report will use live satellite data for Dekad: $_liveDekad',
+                      'Using live satellite data for Dekad: $_liveDekad',
                       style: const TextStyle(color: AppColors.accentCyan, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -125,12 +139,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     const Text('What\'s in the report', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ]),
                   const SizedBox(height: AppSpacing.md),
-                  _bullet(theme, 'Header with decision-support disclaimer'),
                   _bullet(theme, 'District, dekad, and generation timestamp'),
-                  _bullet(theme, 'Risk tier + probability + primary signal sentence'),
-                  _bullet(theme, 'All 31 model input features in a table'),
+                  _bullet(theme, 'Drought probability + risk tier + primary signal'),
+                  _bullet(theme, 'Heat Stress (THI) for livestock (current dekad only)'),
+                  _bullet(theme, 'Green Energy Assessment: solar array, savings, CO₂'),
+                  _bullet(theme, 'IPCC-Aligned Climate Resilience Index'),
+                  _bullet(theme, '31 model input features (compact grid)'),
                   _bullet(theme, 'Supervisor verification block for sign-off'),
-                  _bullet(theme, 'Model version + data source citations'),
                 ],
               ),
             ),
@@ -163,4 +178,35 @@ class _ReportsScreenState extends State<ReportsScreen> {
       Expanded(child: Text(text, style: const TextStyle(color: Colors.white70))),
     ]),
   );
+
+
+  Future<void> _fetchLiveFires() async {
+    try {
+      final dio = Dio(BaseOptions(baseUrl: ApiConfig.baseUrl));
+      final res = await dio.get('/fires');
+      setState(() {
+        _liveFireCount = res.data['count'] ?? 0;
+        _liveFireCo2 = (res.data['estimated_co2_tonnes'] as num?)?.toDouble() ?? 0.0;
+      });
+    } catch (e) {
+      debugPrint('Fire fetch failed: $e');
+    }
+  }
+
+
+  Future<void> _fetchLiveDate() async {
+    try {
+      final dio = Dio(BaseOptions(baseUrl: ApiConfig.baseUrl));
+      final res = await dio.get('/forecast/latest');
+      final dekad = res.data['dekad'] as String? ?? '2026-11-21';
+      if (mounted) {
+        setState(() => _liveDekad = dekad);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _liveDekad = '2026-11-21');
+      }
+    }
+  }
+
 }

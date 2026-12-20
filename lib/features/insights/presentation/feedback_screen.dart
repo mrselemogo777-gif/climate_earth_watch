@@ -39,6 +39,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         await dio.post('/report', data: {
           'water': report['water'],
           'grass': report['grass'],
+          'zero_tillage': report['zero_tillage'] ?? false,
+          'mulching': report['mulching'] ?? false,
+          'kraal_manure': report['kraal_manure'] ?? false,
           'notes': report['notes'],
           'timestamp': report['timestamp'],
         });
@@ -51,8 +54,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     }
 
     if (mounted) {
+      final msg = synced > 0
+          ? 'Synced $synced reports to national database.'
+          : 'No internet connection. Reports kept locally.';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Synced $synced reports to national database.')),
+        SnackBar(content: Text(msg), backgroundColor: synced > 0 ? AppColors.riskLow : AppColors.riskElevated),
       );
     }
   }
@@ -71,7 +77,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Observation saved offline. Will sync when online.'),
+        content: Text('Observation saved locally. Tap Sync to send to the national database.'),
         backgroundColor: AppColors.riskLow,
       ),
     );
@@ -96,7 +102,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Help validate satellite data by submitting local observations. Works offline.',
+            'Help validate satellite data by submitting local observations. ',
             style: TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 24),
