@@ -54,7 +54,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
     if (mounted) {
       final msg = synced > 0
-          ? 'Synced $synced reports to national cloud database.'
+          ? 'Synced $synced reports to cloud database.'
           : 'No internet connection. Reports kept locally.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: synced > 0 ? AppColors.riskLow : AppColors.riskElevated),
@@ -76,7 +76,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Observation saved locally. Tap Sync to send to the national cloud database.'),
+        content: Text('Observation saved locally. Tap Sync to send to the cloud database.'),
         backgroundColor: AppColors.riskLow,
       ),
     );
@@ -177,10 +177,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
                 ),
               ),
             ],
